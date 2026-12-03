@@ -1,7 +1,7 @@
 'use strict';
 /* 한글 친구 — 유아용 한글 익히기. 서버 없이 이 기기에만 저장합니다. */
 const KEY = 'hangulapp.v1';
-const APP_VERSION = 'v1'; // sw.js의 VERSION과 같게 유지
+const APP_VERSION = 'v2'; // sw.js의 VERSION과 같게 유지
 const CFG = window.APP_CONFIG || {};
 const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 const plugin = (n) => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n]) || null;
@@ -72,48 +72,77 @@ const friendOf = (i) => FRIENDS[i % FRIENDS.length];
 const unlockedFriends = () => FRIENDS.filter((f) => S.stars >= f.need);
 const curFriend = () => { const u = unlockedFriends(); return u[(S.stars + u.length) % u.length] || FRIENDS[0]; };
 
+/* ---------- 아이콘(직접 그린 선 아이콘) ---------- */
+const IC = {
+  home: '<path d="M3.5 11 12 4l8.5 7v8.5a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z"/>',
+  letters: '<text x="12" y="17.5" text-anchor="middle" font-size="15" font-family="Jua,sans-serif" fill="currentColor" stroke="none">가</text>',
+  build: '<path d="M9 4.5a2 2 0 1 1 4 0V6h4.5v4.5H19a2 2 0 1 1 0 4h-1.5V19H13v-1.5a2 2 0 1 0-4 0V19H4.5v-4.5H6a2 2 0 1 0 0-4H4.5V6H9z"/>',
+  play: '<circle cx="12" cy="12" r="9"/><path d="m10 8.5 5.5 3.5-5.5 3.5z" fill="currentColor"/>',
+  heart: '<path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.4a4.2 4.2 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z"/>',
+  back: '<path d="m15 5-7 7 7 7"/>', next: '<path d="m9 5 7 7-7 7"/>',
+  speaker: '<path d="M4 9.5v5h3.5L12.5 19V5L7.5 9.5z" fill="currentColor"/><path d="M16 9a4.2 4.2 0 0 1 0 6M18.6 6.4a8 8 0 0 1 0 11.2"/>',
+  replay: '<path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5M4.5 4.5V8H8"/>',
+  star: '<path d="m12 2.8 2.8 5.8 6.4.9-4.6 4.5 1.1 6.3L12 17.3l-5.7 3 1.1-6.3L2.8 9.5l6.4-.9z" fill="currentColor"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9 18 18M18 6l-2.1 2.1M8.1 15.9 6 18"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', lock: '<rect x="5.5" y="11" width="13" height="9" rx="2.5"/><path d="M8.5 11V8.5a3.5 3.5 0 0 1 7 0V11"/>',
+  pencil: '<path d="m4 20 4-1 10.5-10.5-3-3L5 16z"/><path d="m14 7 3 3"/>', eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+};
+const ic = (n, s = 24) => `<svg class="ic" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
+
 /* ---------- 화면 공통 ---------- */
-let view = 'home', param = null;
+let view = 'home', param = null, pickTab = 'cons';
 function go(v, p = null, push = true) { view = v; param = p; if (push && v !== 'home') history.pushState({ v, p }, ''); render(); window.scrollTo(0, 0); }
 window.addEventListener('popstate', (e) => { const s = e.state; if (s && s.v) { view = s.v; param = s.p; } else { view = 'home'; param = null; } render(); });
-const backBtn = (to = 'home') => `<button class="round-btn" data-act="back" data-to="${to}" aria-label="뒤로">◀</button>`;
-const starBadge = () => `<div class="stars" aria-label="별 ${S.stars}개"><span>⭐</span><b>${S.stars}</b></div>`;
-const topbar = (left, title) => `<header class="top">${left}<h1>${title}</h1>${starBadge()}</header>`;
+const backBtn = (to = 'home') => `<button class="round-btn" data-act="back" data-to="${to}" aria-label="뒤로">${ic('back', 26)}</button>`;
+const starBadge = () => `<div class="stars" aria-label="별 ${S.stars}개">${ic('star', 22)}<b>${S.stars}</b></div>`;
+const topbar = (left, title) => `<header class="top">${left || '<span class="spacer"></span>'}<h1>${title}</h1>${starBadge()}</header>`;
+const NAV = [['home', 'home', '홈'], ['picker', 'letters', '글자'], ['syll', 'build', '만들기'], ['words', 'play', '놀이'], ['friends', 'heart', '친구']];
+const navBar = () => `<nav class="nav-bar" aria-label="메뉴">${NAV.map(([v, i, l]) => `<button class="nv ${view === v ? 'on' : ''}" data-act="nav" data-v="${v}">${ic(i, 26)}<span>${l}</span></button>`).join('')}</nav>`;
+function shell(html, nav = true) { $app.innerHTML = `<div class="screen ${nav ? 'has-nav' : ''}">${html}</div>${nav ? navBar() : ''}`; }
 function render() { ({ home, picker, letter, syll, words, game, friends, parent }[view] || home)(); }
+const nextLetter = () => { for (const [k, L] of [['cons', CONS], ['vow', VOWS]]) { const i = L.findIndex((x) => !S.traced[x.c]); if (i >= 0) return { k, i, l: L[i] }; } return { k: 'cons', i: 0, l: CONS[0] }; };
 
 /* ---------- 홈 ---------- */
 function home() {
-  const f = curFriend();
-  $app.innerHTML = `<header class="top home-top"><div class="hello">${mascot(f.id, 76, 'cheer')}<div class="bubble">같이 한글 놀이해요!</div></div>${starBadge()}</header>
-    <main class="menu-grid">
-      <button class="big m1" data-act="picker" data-k="cons"><span class="gl">ㄱ ㄴ</span><b>자음</b></button>
-      <button class="big m2" data-act="picker" data-k="vow"><span class="gl">ㅏ ㅓ</span><b>모음</b></button>
-      <button class="big m3" data-act="go" data-v="syll"><span class="gl">가 나</span><b>글자 만들기</b></button>
-      <button class="big m4" data-act="go" data-v="words"><span class="gl">🍎 🐰</span><b>단어 놀이</b></button>
-      <button class="big m5 wide" data-act="go" data-v="friends"><span class="gl">${unlockedFriends().slice(0, 4).map((x) => mascot(x.id, 44)).join('')}</span><b>내 친구들 ${unlockedFriends().length}/${FRIENDS.length}</b></button>
+  const f = curFriend(), n = nextLetter(), done = Object.keys(S.traced).length, total = CONS.length + VOWS.length;
+  shell(`<header class="top home-top"><div><p class="eyebrow">안녕하세요!</p><h1 class="hello-t">오늘도 한글 놀이</h1></div>${starBadge()}</header>
+    <section class="hero"><div class="hero-txt"><p class="hero-k">이어서 해 볼까요?</p><h2><span class="hl">${n.l.c}</span> ${n.l.name}</h2>
+      <button class="cta" data-act="resume" data-k="${n.k}" data-i="${n.i}">${ic('pencil', 22)} 써 보기</button>
+      <div class="prog" aria-label="진행 ${done}/${total}"><i style="width:${Math.round((done / total) * 100)}%"></i></div><small>${done} / ${total} 글자</small></div>
+      <div class="hero-art">${mascot(f.id, 150, 'cheer')}</div></section>
+    <h3 class="sec">놀이 고르기</h3>
+    <main class="bento">
+      <button class="card c1" data-act="picker" data-k="cons"><span class="gl">ㄱ</span><b>자음</b><small>${CONS.length}개</small></button>
+      <button class="card c2" data-act="picker" data-k="vow"><span class="gl">ㅏ</span><b>모음</b><small>${VOWS.length}개</small></button>
+      <button class="card c3" data-act="go" data-v="syll"><span class="gl">가</span><b>글자 만들기</b><small>소리 합치기</small></button>
+      <button class="card c4" data-act="go" data-v="words"><span class="gl em">🍎</span><b>단어 놀이</b><small>그림 보고 맞히기</small></button>
     </main>
-    <button class="parent-link" data-act="parent" aria-label="부모님 메뉴">⚙</button>`;
+    <button class="friends-strip" data-act="go" data-v="friends"><div class="av-row">${unlockedFriends().slice(0, 5).map((x) => `<span>${mascot(x.id, 44)}</span>`).join('')}</div><b>내 친구들 ${unlockedFriends().length}/${FRIENDS.length}</b>${ic('next', 22)}</button>
+    <button class="parent-link" data-act="parent" aria-label="부모님 메뉴">${ic('gear', 22)}</button>`);
 }
 
 /* ---------- 글자 고르기 ---------- */
 function picker() {
-  const isC = param === 'cons', list = isC ? CONS : VOWS;
-  $app.innerHTML = topbar(backBtn(), isC ? '자음' : '모음') + `<main class="tiles">${list.map((l, i) => `<button class="tile t${i % 7}" data-act="letter" data-k="${param}" data-i="${i}" aria-label="${esc(l.name)}"><span class="g">${l.c}</span>${S.traced[l.c] ? '<i class="done">⭐</i>' : ''}</button>`).join('')}</main>`;
+  if (param === 'cons' || param === 'vow') { pickTab = param; param = null; }
+  const isC = pickTab === 'cons', list = isC ? CONS : VOWS;
+  shell(topbar(null, '글자') + `<div class="seg" role="tablist"><button class="${isC ? 'on' : ''}" data-act="ptab" data-k="cons">자음</button><button class="${!isC ? 'on' : ''}" data-act="ptab" data-k="vow">모음</button></div>
+    <main class="tiles">${list.map((l, i) => `<button class="tile t${i % 7}" data-act="letter" data-k="${pickTab}" data-i="${i}" aria-label="${esc(l.name)}"><span class="g">${l.c}</span>${S.traced[l.c] ? `<i class="done">${ic('check', 16)}</i>` : ''}</button>`).join('')}</main>`);
 }
 
 /* ---------- 글자 하나 ---------- */
 let tracer = null, letterTab = 'see';
 function letter() {
-  const { k, i } = param, l = (k === 'cons' ? CONS : VOWS)[i];
+  const { k, i } = param, L = k === 'cons' ? CONS : VOWS, l = L[i];
   const say = k === 'cons' ? l.name : l.say;
-  $app.innerHTML = topbar(backBtn(k === 'cons' ? 'picker-cons' : 'picker-vow'), k === 'cons' ? '자음' : '모음') + `
+  shell(topbar(backBtn('picker-' + k), k === 'cons' ? '자음' : '모음') + `
+    <div class="seg" role="tablist"><button class="${letterTab === 'see' ? 'on' : ''}" data-act="tab" data-t="see">${ic('eye', 20)} 보기</button><button class="${letterTab === 'write' ? 'on' : ''}" data-act="tab" data-t="write">${ic('pencil', 20)} 써 보기</button></div>
     <main class="letter">
-      <div class="tabs" role="tablist"><button class="tab ${letterTab === 'see' ? 'on' : ''}" data-act="tab" data-t="see">👀 보기</button><button class="tab ${letterTab === 'write' ? 'on' : ''}" data-act="tab" data-t="write">✏️ 써 보기</button></div>
       <div class="stage" id="stage">${letterTab === 'see' ? seeHtml(l) : '<canvas id="cv" aria-label="따라 쓰기 칸"></canvas>'}</div>
-      <div class="name-row"><button class="speak" data-act="say" data-t="${esc(say)}">🔊 ${esc(k === 'cons' ? l.name : l.say)}</button>
-        <button class="speak alt" data-act="say" data-t="${esc(l.ex[0])}"><span class="em">${l.ex[1]}</span> ${esc(l.ex[0])}</button></div>
-      <div class="nav-row"><button class="nav" data-act="step" data-d="-1" ${i === 0 ? 'disabled' : ''}>◀ 이전</button><button class="nav" data-act="step" data-d="1" ${i === (k === 'cons' ? CONS : VOWS).length - 1 ? 'disabled' : ''}>다음 ▶</button></div>
-    </main>`;
+      <div class="ctrl"><button class="circle" data-act="step" data-d="-1" ${i === 0 ? 'disabled' : ''} aria-label="이전 글자">${ic('back', 26)}</button>
+        <button class="speak" data-act="say" data-t="${esc(say)}">${ic('speaker', 26)}<span>${esc(l.c)} <em>${esc(k === 'cons' ? l.name : l.say)}</em></span></button>
+        <button class="circle" data-act="step" data-d="1" ${i === L.length - 1 ? 'disabled' : ''} aria-label="다음 글자">${ic('next', 26)}</button></div>
+      <button class="wordchip" data-act="say" data-t="${esc(l.ex[0])}"><span class="em">${l.ex[1]}</span><b>${esc(l.ex[0])}</b>${ic('speaker', 20)}</button>
+    </main>`, false);
   if (letterTab === 'write') startTracer(l);
   else { stopTracer(); setTimeout(() => speak(say), 250); }
 }
@@ -124,7 +153,7 @@ function seeHtml(l) {
     const delay = d; d += 0.9 + len / 120;
     return `<polyline class="anim" points="${st.map((p) => p.join(',')).join(' ')}" style="--len:${len.toFixed(0)};--delay:${delay.toFixed(2)}s" pathLength="${len.toFixed(0)}"/><g class="num" style="--delay:${delay.toFixed(2)}s"><circle cx="${st[0][0]}" cy="${st[0][1]}" r="6"/><text x="${st[0][0]}" y="${st[0][1] + 2.6}">${n + 1}</text></g>`;
   }).join('');
-  return `<svg viewBox="0 0 100 100" class="see" role="img" aria-label="${esc(l.c)} 획순"><rect x="2" y="2" width="96" height="96" rx="12" class="plate"/>${paths}</svg><button class="replay" data-act="replay" aria-label="다시 보기">↻</button>`;
+  return `<svg viewBox="0 0 100 100" class="see" role="img" aria-label="${esc(l.c)} 획순">${paths}</svg><button class="replay" data-act="replay" aria-label="다시 보기">${ic('replay', 24)}</button>`;
 }
 
 /* ---------- 따라 쓰기 ---------- */
@@ -135,7 +164,7 @@ function startTracer(l) {
   tracer = makeTracer(cv, l.strokes, () => {
     S.traced[l.c] = (S.traced[l.c] || 0) + 1; addStars(1); save();
     celebrate();
-    const next = document.querySelector('.nav[data-d="1"]');
+    const next = document.querySelector('.circle[data-d="1"]');
     setTimeout(() => { if (next && !next.disabled) next.classList.add('pulse'); }, 600);
   });
 }
@@ -152,21 +181,21 @@ function makeTracer(cv, strokes, onDone) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, W);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     for (let n = 0; n < strokes.length; n++) {
-      if (n < si) { path(strokes[n]); ctx.strokeStyle = '#ff7a59'; ctx.lineWidth = px(13); ctx.stroke(); continue; }
-      path(strokes[n]); ctx.strokeStyle = n === si ? '#dbe3ff' : '#eceffb'; ctx.lineWidth = px(15); ctx.stroke();
-      path(strokes[n]); ctx.setLineDash([px(2.2), px(3.6)]); ctx.strokeStyle = n === si ? '#6f86e8' : '#b8c2e8'; ctx.lineWidth = px(1.6); ctx.stroke(); ctx.setLineDash([]);
+      if (n < si) { path(strokes[n]); ctx.strokeStyle = '#2EC4B6'; ctx.lineWidth = px(13); ctx.stroke(); continue; }
+      path(strokes[n]); ctx.strokeStyle = n === si ? '#E4DFFF' : '#EFECFF'; ctx.lineWidth = px(15); ctx.stroke();
+      path(strokes[n]); ctx.setLineDash([px(2.2), px(3.6)]); ctx.strokeStyle = n === si ? '#8F80FF' : '#C9C2F5'; ctx.lineWidth = px(1.6); ctx.stroke(); ctx.setLineDash([]);
     }
     // 현재 획: 시작점 안내(통통 튀는 점)와 번호
     if (si < strokes.length) {
       const st = strokes[si], b = Math.abs(Math.sin((now - t0) / 350)) * 2.2;
-      ctx.beginPath(); ctx.arc(px(st[0][0]), px(st[0][1]), px(6 + b), 0, 7); ctx.fillStyle = '#4f6df0'; ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.font = `700 ${px(7)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(si + 1), px(st[0][0]), px(st[0][1]) + 1);
+      ctx.beginPath(); ctx.arc(px(st[0][0]), px(st[0][1]), px(10 + b), 0, 7); ctx.fillStyle = 'rgba(108,92,231,.18)'; ctx.fill(); ctx.beginPath(); ctx.arc(px(st[0][0]), px(st[0][1]), px(6), 0, 7); ctx.fillStyle = '#6C5CE7'; ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = `400 ${px(7)}px Jua, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(si + 1), px(st[0][0]), px(st[0][1]) + 1);
       // 진행 방향 화살표
       const q = st[Math.min(1, st.length - 1)], a = Math.atan2(q[1] - st[0][1], q[0] - st[0][0]);
-      ctx.save(); ctx.translate(px(st[0][0] + Math.cos(a) * (13 + b)), px(st[0][1] + Math.sin(a) * (13 + b))); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(px(4), 0); ctx.lineTo(px(-3), px(-4)); ctx.lineTo(px(-3), px(4)); ctx.closePath(); ctx.fillStyle = '#4f6df0'; ctx.fill(); ctx.restore();
+      ctx.save(); ctx.translate(px(st[0][0] + Math.cos(a) * (13 + b)), px(st[0][1] + Math.sin(a) * (13 + b))); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(px(4), 0); ctx.lineTo(px(-3), px(-4)); ctx.lineTo(px(-3), px(4)); ctx.closePath(); ctx.fillStyle = '#6C5CE7'; ctx.fill(); ctx.restore();
     }
     // 아이가 그린 선
-    if (ink.length > 1) { ctx.save(); if (shake > 0) ctx.translate(Math.sin(now / 25) * 3, 0); ctx.beginPath(); ink.forEach((q, j) => (j ? ctx.lineTo(px(q[0]), px(q[1])) : ctx.moveTo(px(q[0]), px(q[1])))); ctx.strokeStyle = shake > 0 ? '#f59aa8' : '#ff7a59'; ctx.lineWidth = px(9); ctx.stroke(); ctx.restore(); }
+    if (ink.length > 1) { ctx.save(); if (shake > 0) ctx.translate(Math.sin(now / 25) * 3, 0); ctx.beginPath(); ink.forEach((q, j) => (j ? ctx.lineTo(px(q[0]), px(q[1])) : ctx.moveTo(px(q[0]), px(q[1])))); ctx.strokeStyle = shake > 0 ? '#FFB3BC' : '#FF7A8A'; ctx.lineWidth = px(9); ctx.stroke(); ctx.restore(); }
     if (shake > 0) shake--;
     raf = requestAnimationFrame(frame);
   }
@@ -204,7 +233,7 @@ function addStars(n) {
 function celebrate(text) {
   const t = text || pick(PRAISE);
   const f = curFriend(); const o = document.createElement('div'); o.className = 'cele';
-  o.innerHTML = `${mascot(f.id, 150, 'cheer')}<div class="bubble big">${esc(t)}</div>` + Array.from({ length: 16 }, (_, i) => `<i style="left:${(i * 37) % 100}%;--d:${(i % 5) * 0.12}s">${['⭐', '✨', '🎈', '🌟'][i % 4]}</i>`).join('');
+  o.innerHTML = `${mascot(f.id, 150, 'cheer')}<div class="bubble big">${esc(t)}</div>` + Array.from({ length: 16 }, (_, i) => `<i style="left:${(i * 37) % 100}%;--d:${(i % 5) * 0.12}s;--c:${['#6C5CE7','#FF7A8A','#FFC247','#35D0BA','#4AA3FF'][i % 5]};--r:${(i * 53) % 360}deg"></i>`).join('');
   document.body.appendChild(o); speak(t); setTimeout(() => o.remove(), 1700);
 }
 function newFriend(f) {
@@ -216,22 +245,21 @@ function newFriend(f) {
 let sy = { c: 'ㄱ', v: 'ㅏ' };
 function syll() {
   const cs = CONS.map((x) => x.c), vs = VOWS.map((x) => x.c), ch = compose(sy.c, sy.v);
-  $app.innerHTML = topbar(backBtn(), '글자 만들기') + `<main class="syll">
+  shell(topbar(null, '글자 만들기') + `<main class="syll">
     <div class="eq"><div class="slot s1">${sy.c}</div><span class="op">+</span><div class="slot s2">${sy.v}</div><span class="op">=</span><button class="slot res" id="res" data-act="say" data-t="${ch}">${ch}</button></div>
-    <p class="hint">자음과 모음을 눌러 보세요</p>
-    <div class="row-label">자음</div><div class="chips">${cs.map((c) => `<button class="chip ${c === sy.c ? 'on' : ''}" data-act="pc" data-c="${c}">${c}</button>`).join('')}</div>
-    <div class="row-label">모음</div><div class="chips">${vs.map((v) => `<button class="chip v ${v === sy.v ? 'on' : ''}" data-act="pv" data-c="${v}">${v}</button>`).join('')}</div>
-    <div class="row-label">${sy.c} 로 시작하는 글자</div><div class="chips">${vs.map((v) => `<button class="chip g" data-act="say" data-t="${compose(sy.c, v)}">${compose(sy.c, v)}</button>`).join('')}</div>
-  </main>`;
+    <div class="panel"><div class="row-label">자음</div><div class="chips">${cs.map((c) => `<button class="chip ${c === sy.c ? 'on' : ''}" data-act="pc" data-c="${c}">${c}</button>`).join('')}</div>
+    <div class="row-label">모음</div><div class="chips">${vs.map((v) => `<button class="chip v ${v === sy.v ? 'on' : ''}" data-act="pv" data-c="${v}">${v}</button>`).join('')}</div></div>
+    <div class="panel"><div class="row-label">${sy.c} 로 시작하는 글자</div><div class="chips">${vs.map((v) => `<button class="chip g" data-act="say" data-t="${compose(sy.c, v)}">${compose(sy.c, v)}</button>`).join('')}</div></div>
+  </main>`);
 }
 function popResult() { const r = document.getElementById('res'); if (r) { r.classList.remove('pop'); void r.offsetWidth; r.classList.add('pop'); } speak(compose(sy.c, sy.v)); sfx.tap(); }
 
 /* ---------- 단어 놀이 ---------- */
 let G = null;
 function words() {
-  $app.innerHTML = topbar(backBtn(), '단어 놀이') + `<main class="menu-grid one">
-    <button class="big m6" data-act="game" data-tier="1"><span class="gl">🐰 🍎</span><b>쉬운 단어</b><small>받침 없는 글자</small></button>
-    <button class="big m7" data-act="game" data-tier="2"><span class="gl">🏠 ⭐</span><b>조금 더 어려운 단어</b><small>받침이 있는 글자</small></button></main>`;
+  shell(topbar(null, '단어 놀이') + `<main class="lvl">
+    <button class="lv l1" data-act="game" data-tier="1"><span class="em">🐰🍎</span><div><b>쉬운 단어</b><small>받침 없는 글자</small></div>${ic('next', 24)}</button>
+    <button class="lv l2" data-act="game" data-tier="2"><span class="em">🏠⭐</span><div><b>조금 더 어려운 단어</b><small>받침이 있는 글자</small></div>${ic('next', 24)}</button></main>`);
 }
 function startGame(tier) {
   const pool = WORDS.filter((w) => w[2] <= tier); const qs = shuffle(pool).slice(0, 8);
@@ -241,17 +269,17 @@ function game() {
   if (!G) return go('words', null, false);
   if (G.i >= G.qs.length) {
     const st = G.ok >= 6 ? 3 : G.ok >= 4 ? 2 : 1; if (G.ok) addStars(st);
-    $app.innerHTML = topbar(backBtn('words'), '단어 놀이') + `<main class="result">${mascot(curFriend().id, 160, 'cheer')}<div class="bubble big">${G.ok}개 맞혔어요!</div><div class="bigstars">${'⭐'.repeat(st)}</div><div class="row"><button class="nav" data-act="game" data-tier="${G.tier}">한 번 더</button><button class="nav" data-act="back" data-to="words">그만하기</button></div></main>`;
+    shell(topbar(backBtn('words'), '단어 놀이') + `<main class="result">${mascot(curFriend().id, 160, 'cheer')}<h2>${G.ok}개 맞혔어요!</h2><div class="bigstars">${[1, 2, 3].map((n) => `<span class="${n <= st ? 'on' : ''}">${ic('star', 48)}</span>`).join('')}</div><div class="row"><button class="btn ghost" data-act="back" data-to="words">그만하기</button><button class="btn" data-act="game" data-tier="${G.tier}">한 번 더</button></div></main>`, false);
     speak(`${G.ok}개 맞혔어요`); G = null; return;
   }
   const q = G.qs[G.i], pool = WORDS.filter((w) => w[0] !== q[0] && w[2] <= G.tier);
   const same = shuffle(pool.filter((w) => w[0].length === q[0].length)); const others = shuffle(pool);
   const wrong = [...same, ...others].filter((w, k, a) => a.findIndex((x) => x[0] === w[0]) === k).slice(0, 2);
   const choices = shuffle([q, ...wrong]);
-  $app.innerHTML = topbar(backBtn('words'), `${G.i + 1} / ${G.qs.length}`) + `<main class="game">
-    <button class="pic" data-act="say" data-t="${esc(q[0])}" aria-label="그림 누르면 소리가 나요"><span>${q[1]}</span><i>🔊</i></button>
+  shell(topbar(backBtn('words'), `${G.i + 1} / ${G.qs.length}`) + `<div class="gprog"><i style="width:${(G.i / G.qs.length) * 100}%"></i></div><main class="game">
+    <button class="pic" data-act="say" data-t="${esc(q[0])}" aria-label="그림 누르면 소리가 나요"><span>${q[1]}</span><i>${ic('speaker', 22)}</i></button>
     <p class="hint">무슨 단어일까요?</p>
-    <div class="choices">${choices.map((c) => `<button class="choice" data-act="pickw" data-w="${esc(c[0])}">${esc(c[0])}</button>`).join('')}</div></main>`;
+    <div class="choices">${choices.map((c, k) => `<button class="choice k${k}" data-act="pickw" data-w="${esc(c[0])}">${esc(c[0])}</button>`).join('')}</div></main>`, false);
   setTimeout(() => speak(q[0]), 300);
 }
 function pickWord(btn) {
@@ -263,10 +291,11 @@ function pickWord(btn) {
 }
 
 /* ---------- 내 친구들 ---------- */
+const FCOL = ['#FFE3E8', '#FFE9C7', '#FFF6BF', '#E3F6FF', '#DDF7EF', '#EAE6FF', '#FFE0CF', '#DFF5C8'];
 function friends() {
   const next = FRIENDS.find((f) => S.stars < f.need);
-  $app.innerHTML = topbar(backBtn(), '내 친구들') + `<main class="friends">${FRIENDS.map((f) => { const on = S.stars >= f.need; return `<button class="fr ${on ? '' : 'lock'}" data-act="${on ? 'say' : 'none'}" data-t="${esc(f.name)}"><div class="av">${mascot(f.id, 96, on ? 'happy' : 'happy')}${on ? '' : '<i>🔒</i>'}</div><b>${on ? esc(f.name) : '?'}</b>${on ? '' : `<small>⭐ ${f.need}</small>`}</button>`; }).join('')}</main>
-    <p class="hint center">${next ? `별 ${next.need - S.stars}개를 더 모으면 새 친구를 만나요!` : '모든 친구를 만났어요!'}</p>`;
+  shell(topbar(null, '내 친구들') + `<main class="friends">${FRIENDS.map((f, k) => { const on = S.stars >= f.need; return `<button class="fr ${on ? '' : 'lock'}" style="--bg:${FCOL[k % 8]}" data-act="${on ? 'say' : 'none'}" data-t="${esc(f.name)}"><div class="av">${mascot(f.id, 96, 'happy')}${on ? '' : `<i>${ic('lock', 22)}</i>`}</div><b>${on ? esc(f.name) : '?'}</b>${on ? '' : `<small>${ic('star', 14)} ${f.need}</small>`}</button>`; }).join('')}</main>
+    <p class="hint center">${next ? `별 ${next.need - S.stars}개를 더 모으면 새 친구를 만나요!` : '모든 친구를 만났어요!'}</p>`);
 }
 
 /* ---------- 부모님 메뉴 ---------- */
@@ -274,7 +303,7 @@ function gate() {
   return new Promise((done) => {
     const a = 6 + Math.floor(Math.random() * 4), b = 6 + Math.floor(Math.random() * 4);
     const ov = document.createElement('div'); ov.className = 'gate';
-    ov.innerHTML = `<div class="gate-box" role="dialog" aria-modal="true" aria-label="부모 확인"><b>부모님 확인</b><p>어른이 풀어 주세요</p><div class="q">${a} × ${b} = ?</div><input id="gi" type="text" inputmode="numeric" autocomplete="off" aria-label="정답"><div class="row"><button class="nav" id="gn">취소</button><button class="nav primary" id="go">확인</button></div></div>`;
+    ov.innerHTML = `<div class="gate-box" role="dialog" aria-modal="true" aria-label="부모 확인"><b>부모님 확인</b><p>어른이 풀어 주세요</p><div class="q">${a} × ${b} = ?</div><input id="gi" type="text" inputmode="numeric" autocomplete="off" aria-label="정답"><div class="row"><button class="btn ghost" id="gn">취소</button><button class="btn" id="go">확인</button></div></div>`;
     document.body.appendChild(ov); const inp = ov.querySelector('#gi'); inp.focus();
     const end = (r) => { ov.remove(); done(r); };
     ov.querySelector('#gn').onclick = () => end(false);
@@ -283,18 +312,21 @@ function gate() {
   });
 }
 function parent() {
-  $app.innerHTML = topbar(backBtn(), '부모님 메뉴') + `<main class="parent">
+  shell(topbar(backBtn(), '부모님 메뉴') + `<main class="parent">
     <section class="card"><div class="set"><label for="snd">소리 켜기</label><input id="snd" type="checkbox" ${S.sound ? 'checked' : ''}></div>
       <div class="set"><label for="rate">말하는 속도</label><input id="rate" type="range" min="0.5" max="1.1" step="0.05" value="${S.rate}"></div>
-      <button class="nav" data-act="say" data-t="가나다라마바사">소리 들어 보기</button></section>
-    <section class="card"><b>학습 기록</b><p>별 ${S.stars}개 · 따라 쓴 글자 ${Object.keys(S.traced).length}개 · 맞힌 단어 ${S.wordsOk}개</p><button class="nav danger" data-act="reset">기록 지우기</button></section>
-    <section class="card about"><b>개인정보</b><p>이 앱은 이름, 위치, 사진 등을 수집하지 않아요. 기록은 이 기기 안에만 저장되고 광고나 추적이 없어요.</p><p class="sub">한글 친구 ${APP_VERSION} · 캐릭터와 글자 모양은 직접 만들었어요. 소리는 기기의 한국어 음성을 사용해요.</p></section></main>`;
+      <button class="btn ghost" data-act="say" data-t="가나다라마바사">소리 들어 보기</button></section>
+    <section class="card"><b>학습 기록</b><p>별 ${S.stars}개 · 따라 쓴 글자 ${Object.keys(S.traced).length}개 · 맞힌 단어 ${S.wordsOk}개</p><button class="btn danger" data-act="reset">기록 지우기</button></section>
+    <section class="card about"><b>개인정보</b><p>이 앱은 이름, 위치, 사진 등을 수집하지 않아요. 기록은 이 기기 안에만 저장되고 광고나 추적이 없어요.</p><p class="sub">한글 친구 ${APP_VERSION} · 캐릭터와 글자 모양은 직접 만들었어요. 소리는 기기의 한국어 음성을 사용해요.</p></section></main>`, false);
 }
 
 /* ---------- 이벤트 ---------- */
 $app.addEventListener('click', async (e) => {
   const t = e.target.closest('[data-act]'); if (!t) return; const a = t.dataset.act;
   if (a === 'back') { const to = t.dataset.to || 'home'; stopTracer(); if (to.startsWith('picker')) { param = to.endsWith('vow') ? 'vow' : 'cons'; view = 'picker'; return render(); } view = to; if (to === 'home') param = null; return render(); }
+  if (a === 'nav') { sfx.tap(); stopTracer(); if (t.dataset.v === view) return; return go(t.dataset.v); }
+  if (a === 'ptab') { pickTab = t.dataset.k; sfx.tap(); return picker(); }
+  if (a === 'resume') { sfx.tap(); letterTab = 'write'; return go('letter', { k: t.dataset.k, i: +t.dataset.i }); }
   if (a === 'go') { sfx.tap(); return go(t.dataset.v); }
   if (a === 'picker') { sfx.tap(); return go('picker', t.dataset.k); }
   if (a === 'letter') { sfx.tap(); letterTab = 'see'; return go('letter', { k: t.dataset.k, i: +t.dataset.i }); }
