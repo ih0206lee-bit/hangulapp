@@ -1,7 +1,7 @@
 'use strict';
 /* 한글 친구 — 유아용 한글 익히기. 서버 없이 이 기기에만 저장합니다. */
 const KEY = 'hangulapp.v1';
-const APP_VERSION = 'v2'; // sw.js의 VERSION과 같게 유지
+const APP_VERSION = 'v3'; // sw.js의 VERSION과 같게 유지
 const CFG = window.APP_CONFIG || {};
 const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 const plugin = (n) => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n]) || null;
@@ -19,26 +19,40 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 let koVoice = null;
 const pickVoice = () => { const vs = window.speechSynthesis ? speechSynthesis.getVoices() : []; koVoice = vs.find((v) => /^ko/i.test(v.lang)) || null; };
 if (window.speechSynthesis) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
-async function speak(text) {
+// 친구마다 목소리 높이가 달라요(곰은 굵게, 병아리는 높고 귀엽게)
+const VOICE = { bunny: 1.85, bear: 1.1, chick: 2, cat: 1.75, dog: 1.35, panda: 1.25, fox: 1.6, frog: 1.45 };
+async function speak(text, who) {
   if (!S.sound || !text) return;
+  const pitch = VOICE[who || curFriend().id] || 1.6, rate = Math.min(1, S.rate + 0.08);
   const tts = NATIVE ? plugin('TextToSpeech') : null;
-  if (tts) { try { await tts.stop(); await tts.speak({ text, lang: 'ko-KR', rate: S.rate, pitch: 1.1, volume: 1 }); } catch (e) { /* ignore */ } return; }
+  if (tts) { try { await tts.stop(); await tts.speak({ text, lang: 'ko-KR', rate, pitch, volume: 1 }); } catch (e) { /* ignore */ } return; }
   if (!window.speechSynthesis) return;
   speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; u.rate = S.rate; u.pitch = 1.15; if (koVoice) u.voice = koVoice;
+  const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; u.rate = rate; u.pitch = pitch; if (koVoice) u.voice = koVoice;
   speechSynthesis.speak(u);
 }
-// 효과음(짧은 소리): 오디오 파일 없이 만든 간단한 소리
+// 효과음: 오디오 파일 없이 만든 만화 같은 소리(음이 미끄러지고 떨리는 소리)
 let AC = null;
-function beep(freqs, dur = 0.12) {
-  if (!S.sound) return;
-  try {
-    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
-    let t = AC.currentTime;
-    for (const f of freqs) { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur + 0.02); t += dur * 0.85; }
-  } catch (e) { /* ignore */ }
+function note(f0, f1, at, dur, o = {}) {
+  const t = AC.currentTime + at, os = AC.createOscillator(), g = AC.createGain(), fl = AC.createBiquadFilter();
+  os.type = o.type || 'triangle'; os.frequency.setValueAtTime(f0, t); os.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
+  fl.type = 'lowpass'; fl.frequency.value = o.lp || 5000;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(o.v || 0.2, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  if (o.vib) { const l = AC.createOscillator(), lg = AC.createGain(); l.frequency.value = o.vib; lg.gain.value = f0 * 0.06; l.connect(lg); lg.connect(os.frequency); l.start(t); l.stop(t + dur + 0.05); }
+  os.connect(fl); fl.connect(g); g.connect(AC.destination); os.start(t); os.stop(t + dur + 0.05);
 }
-const sfx = { ok: () => beep([660, 880, 1100]), tap: () => beep([520], 0.07), no: () => beep([300, 240], 0.14), star: () => beep([784, 988, 1175, 1568], 0.1) };
+function play(seq) {
+  if (!S.sound) return;
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); seq(); } catch (e) { /* ignore */ }
+}
+const sfx = {
+  tap: () => play(() => note(900, 450, 0, 0.09, { type: 'sine', v: 0.16 })),
+  ok: () => play(() => { [523, 659, 784, 1047, 1319].forEach((f, k) => note(f, f * 1.01, k * 0.07, 0.22, { v: 0.16 })); note(500, 1500, 0, 0.3, { type: 'sine', v: 0.08 }); }),
+  no: () => play(() => { note(420, 300, 0, 0.18, { type: 'square', v: 0.07, lp: 1200, vib: 14 }); note(330, 190, 0.2, 0.34, { type: 'square', v: 0.07, lp: 1000, vib: 12 }); }),
+  star: () => play(() => [1319, 1568, 1976, 2637].forEach((f, k) => note(f, f, k * 0.06, 0.25, { type: 'sine', v: 0.12 }))),
+  cheer: () => play(() => { note(380, 760, 0, 0.22, { type: 'sawtooth', v: 0.07, lp: 1800, vib: 9 }); note(760, 1010, 0.22, 0.3, { type: 'sawtooth', v: 0.07, lp: 2000, vib: 9 }); [1047, 1319, 1568, 2093].forEach((f, k) => note(f, f, 0.5 + k * 0.07, 0.25, { v: 0.12 })); }),
+  hello: () => play(() => { note(700, 1100, 0, 0.1, { type: 'sine', v: 0.14 }); note(900, 1300, 0.1, 0.12, { type: 'sine', v: 0.14 }); }),
+};
 
 /* ---------- 캐릭터(직접 그린 SVG) ---------- */
 const FACE = { bunny: '#ffffff', bear: '#c98f5e', chick: '#ffe27a', cat: '#f6b96b', dog: '#ead2ac', panda: '#ffffff', fox: '#f08c4a', frog: '#86d17a' };
@@ -60,7 +74,7 @@ function mascot(kind, size = 120, mood = 'happy') {
   const ex = kind === 'frog' ? [38, 82] : [45, 75];
   const eyes = (mood === 'cheer')
     ? ex.map((x) => `<path d="M${x - 6} ${eyeY + 2} Q${x} ${eyeY - 7} ${x + 6} ${eyeY + 2}" fill="none" stroke="${ink}" stroke-width="3.5" stroke-linecap="round"/>`).join('')
-    : ex.map((x) => `<ellipse cx="${x}" cy="${eyeY}" rx="5.2" ry="6.4" fill="${ink}"/><circle cx="${x + 1.8}" cy="${eyeY - 2.4}" r="1.8" fill="#fff"/>`).join('');
+    : ex.map((x) => `<g class="eye"><ellipse cx="${x}" cy="${eyeY}" rx="5.2" ry="6.4" fill="${ink}"/><circle cx="${x + 1.8}" cy="${eyeY - 2.4}" r="1.8" fill="#fff"/></g>`).join('');
   const nose = kind === 'chick' ? `<path d="M54 76 L66 76 L60 85 Z" fill="#ff9a3c" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>`
     : kind === 'frog' ? '' : kind === 'cat' ? `<path d="M56 76 L64 76 L60 81 Z" fill="#ff8aa0"/>` : `<ellipse cx="60" cy="76" rx="5.5" ry="4" fill="${ink}"/>`;
   const mouth = kind === 'chick' ? '' : mood === 'cheer' ? `<path d="M50 84 Q60 98 70 84 Z" fill="#c4495a" stroke="${ink}" stroke-width="2.5" stroke-linejoin="round"/>` : `<path d="M52 85 Q60 92 68 85" fill="none" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>`;
@@ -206,7 +220,7 @@ function makeTracer(cv, strokes, onDone) {
     if (p >= cp.length - 2) finishStroke();
   }
   function finishStroke() {
-    si++; p = -1; ink = []; drawing = false; sfx.ok();
+    si++; p = -1; ink = []; drawing = false; sfx.ok(); burstAt(cv, 10, 90); flash(cv.parentElement, 'glowc');
     if (si >= strokes.length) { onDone(); }
   }
   function down(e) {
@@ -216,7 +230,7 @@ function makeTracer(cv, strokes, onDone) {
     ink.push(b); move(b);
   }
   function mv(e) { if (!drawing) return; e.preventDefault(); const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; for (const ev of (evs.length ? evs : [e])) { const b = toBox(ev); ink.push(b); move(b); if (si >= strokes.length) break; } }
-  function up() { if (!drawing) return; drawing = false; if (si < strokes.length && p < cps[si].length - 2) { if (p < 0 || ink.length > 4) { shake = 14; sfx.no(); if (p < 3) { ink = []; p = -1; } } } }
+  function up() { if (!drawing) return; drawing = false; if (si < strokes.length && p < cps[si].length - 2) { if (p < 0 || ink.length > 4) { shake = 14; sfx.no(); flash(cv.parentElement, 'oops'); if (p < 3) { ink = []; p = -1; } } } }
   cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   size(); const ro = new ResizeObserver(() => size()); ro.observe(cv); raf = requestAnimationFrame(frame);
   return { destroy() { cancelAnimationFrame(raf); ro.disconnect(); } };
@@ -227,18 +241,29 @@ function addStars(n) {
   const before = unlockedFriends().length; S.stars += n; save();
   const after = unlockedFriends();
   const el = document.querySelector('.stars b'); if (el) el.textContent = S.stars;
-  sfx.star();
+  sfx.star(); const sb = document.querySelector('.stars'); if (sb) { flash(sb, 'jump'); burstAt(sb, 8, 50); }
   if (after.length > before) { const f = after[after.length - 1]; setTimeout(() => newFriend(f), 900); }
 }
-function celebrate(text) {
-  const t = text || pick(PRAISE);
+const COLS = ['#6C5CE7', '#FF7A8A', '#FFC247', '#35D0BA', '#4AA3FF', '#FF8AD8'];
+const SHAPES = ['star', 'dot', 'bar', 'ring'];
+function burst(x, y, n = 14, spread = 110) {
+  for (let k = 0; k < n; k++) {
+    const e = document.createElement('i'), a = (k / n) * Math.PI * 2 + Math.random() * 0.5, d = spread * (0.6 + Math.random() * 0.7);
+    e.className = 'pt ' + SHAPES[k % 4]; e.style.cssText = `left:${x}px;top:${y}px;--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d}px;--c:${COLS[k % 6]};--r:${Math.floor(Math.random() * 360)}deg`;
+    document.body.appendChild(e); setTimeout(() => e.remove(), 900);
+  }
+}
+function burstAt(el, n, spread) { if (!el) return burst(innerWidth / 2, innerHeight / 2, n, spread); const r = el.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, n, spread); }
+function flash(el, cls) { if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), 700); }
+// 글자 없이 이펙트로만 칭찬: 캐릭터가 튀어오르고, 반짝이와 색종이가 터지고, 신나는 소리가 나요
+function celebrate() {
   const f = curFriend(); const o = document.createElement('div'); o.className = 'cele';
-  o.innerHTML = `${mascot(f.id, 150, 'cheer')}<div class="bubble big">${esc(t)}</div>` + Array.from({ length: 16 }, (_, i) => `<i style="left:${(i * 37) % 100}%;--d:${(i % 5) * 0.12}s;--c:${['#6C5CE7','#FF7A8A','#FFC247','#35D0BA','#4AA3FF'][i % 5]};--r:${(i * 53) % 360}deg"></i>`).join('');
-  document.body.appendChild(o); speak(t); setTimeout(() => o.remove(), 1700);
+  o.innerHTML = `<div class="rings"><b></b><b></b><b></b></div><div class="hero-pop">${mascot(f.id, 190, 'cheer')}</div><div class="bigstars">${[0, 1, 2].map((n) => `<span class="on" style="animation-delay:${0.15 + n * 0.15}s">${ic('star', 56)}</span>`).join('')}</div>` + Array.from({ length: 22 }, (_, i) => `<i style="left:${(i * 37) % 100}%;--d:${(i % 6) * 0.1}s;--c:${COLS[i % 6]};--r:${(i * 53) % 360}deg"></i>`).join('');
+  document.body.appendChild(o); sfx.cheer(); setTimeout(() => speak(pick(['야호', '와', '짜잔']), f.id), 350); setTimeout(() => o.remove(), 1700);
 }
 function newFriend(f) {
-  const o = document.createElement('div'); o.className = 'cele new'; o.innerHTML = `${mascot(f.id, 170, 'cheer')}<div class="bubble big">새 친구 ${esc(f.name)}!</div>`;
-  o.onclick = () => o.remove(); document.body.appendChild(o); speak(`새 친구 ${f.name}`); setTimeout(() => o.remove(), 2600);
+  const o = document.createElement('div'); o.className = 'cele new'; o.innerHTML = `<div class="rings"><b></b><b></b><b></b></div><div class="ribbon">NEW</div><div class="hero-pop">${mascot(f.id, 200, 'cheer')}</div>` + Array.from({ length: 22 }, (_, i) => `<i style="left:${(i * 41) % 100}%;--d:${(i % 6) * 0.1}s;--c:${COLS[i % 6]};--r:${(i * 53) % 360}deg"></i>`).join('');
+  o.onclick = () => o.remove(); document.body.appendChild(o); sfx.cheer(); setTimeout(() => speak(f.name, f.id), 600); setTimeout(() => o.remove(), 2800);
 }
 
 /* ---------- 글자 만들기 ---------- */
@@ -269,8 +294,8 @@ function game() {
   if (!G) return go('words', null, false);
   if (G.i >= G.qs.length) {
     const st = G.ok >= 6 ? 3 : G.ok >= 4 ? 2 : 1; if (G.ok) addStars(st);
-    shell(topbar(backBtn('words'), '단어 놀이') + `<main class="result">${mascot(curFriend().id, 160, 'cheer')}<h2>${G.ok}개 맞혔어요!</h2><div class="bigstars">${[1, 2, 3].map((n) => `<span class="${n <= st ? 'on' : ''}">${ic('star', 48)}</span>`).join('')}</div><div class="row"><button class="btn ghost" data-act="back" data-to="words">그만하기</button><button class="btn" data-act="game" data-tier="${G.tier}">한 번 더</button></div></main>`, false);
-    speak(`${G.ok}개 맞혔어요`); G = null; return;
+    shell(topbar(backBtn('words'), '단어 놀이') + `<main class="result">${mascot(curFriend().id, 160, 'cheer')}<div class="score"><b>${G.ok}</b><span>/ ${G.qs.length}</span></div><div class="bigstars">${[1, 2, 3].map((n) => `<span class="${n <= st ? 'on' : ''}">${ic('star', 48)}</span>`).join('')}</div><div class="row"><button class="btn ghost" data-act="back" data-to="words">그만하기</button><button class="btn" data-act="game" data-tier="${G.tier}">한 번 더</button></div></main>`, false);
+    sfx.cheer(); setTimeout(() => burstAt(document.querySelector('.result .mascot'), 20, 140), 200); G = null; return;
   }
   const q = G.qs[G.i], pool = WORDS.filter((w) => w[0] !== q[0] && w[2] <= G.tier);
   const same = shuffle(pool.filter((w) => w[0].length === q[0].length)); const others = shuffle(pool);
@@ -285,9 +310,11 @@ function game() {
 function pickWord(btn) {
   if (!G || G.locked) return; const q = G.qs[G.i];
   if (btn.dataset.w === q[0]) {
-    G.locked = true; G.ok++; btn.classList.add('right'); sfx.ok(); speak(`${q[0]}! ${pick(PRAISE)}`); S.wordsOk++; save();
+    G.locked = true; G.ok++; btn.classList.add('right'); sfx.ok(); S.wordsOk++; save();
+    burstAt(btn, 18, 120); flash(document.querySelector('.pic'), 'jump'); document.body.classList.add('glow'); setTimeout(() => document.body.classList.remove('glow'), 700);
+    setTimeout(() => speak(q[0]), 250);
     setTimeout(() => { G.i++; G.locked = false; game(); }, 1300);
-  } else { btn.classList.add('wrong'); sfx.no(); speak(pick(RETRY)); setTimeout(() => btn.classList.remove('wrong'), 600); }
+  } else { btn.classList.add('wrong'); sfx.no(); flash(document.querySelector('.pic'), 'oops'); document.body.classList.add('miss'); setTimeout(() => { document.body.classList.remove('miss'); btn.classList.remove('wrong'); }, 600); }
 }
 
 /* ---------- 내 친구들 ---------- */
@@ -333,7 +360,7 @@ $app.addEventListener('click', async (e) => {
   if (a === 'tab') { letterTab = t.dataset.t; return letter(); }
   if (a === 'step') { param = { k: param.k, i: param.i + +t.dataset.d }; return letter(); }
   if (a === 'replay') { const s = document.getElementById('stage'); const { k, i } = param; s.innerHTML = seeHtml((k === 'cons' ? CONS : VOWS)[i]); return; }
-  if (a === 'say') { speak(t.dataset.t); sfx.tap(); return; }
+  if (a === 'say') { speak(t.dataset.t); sfx.tap(); const m = t.querySelector('svg.mascot') || t.closest('.fr')?.querySelector('svg.mascot'); if (m) flash(m, 'jump'); return; }
   if (a === 'pc') { sy.c = t.dataset.c; syll(); return popResult(); }
   if (a === 'pv') { sy.v = t.dataset.c; syll(); return popResult(); }
   if (a === 'game') return startGame(+t.dataset.tier);
