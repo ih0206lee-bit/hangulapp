@@ -1,7 +1,7 @@
 'use strict';
 /* 한글 친구 — 유아용 한글 익히기. 서버 없이 이 기기에만 저장합니다. */
 const KEY = 'hangulapp.v1';
-const APP_VERSION = 'v5'; // sw.js의 VERSION과 같게 유지
+const APP_VERSION = 'v6'; // sw.js의 VERSION과 같게 유지
 const CFG = window.APP_CONFIG || {};
 const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 const plugin = (n) => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n]) || null;
@@ -11,7 +11,7 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 /* ---------- 저장 ---------- */
-const defaults = () => ({ stars: 0, traced: {}, wordsOk: 0, rate: 0.85, sound: true, seenFriends: 1, buddy: '' });
+const defaults = () => ({ stars: 0, traced: {}, wordsOk: 0, rate: 0.85, sound: true, seenFriends: 1, buddy: '', wrote: {} });
 let S = (() => { try { return Object.assign(defaults(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return defaults(); } })();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ } };
 
@@ -141,9 +141,9 @@ const backBtn = (to = 'home') => `<button class="round-btn" data-act="back" data
 const starBadge = () => `<div class="stars" aria-label="별 ${S.stars}개">${ic('star', 22)}<b>${S.stars}</b></div>`;
 const topbar = (left, title) => `<header class="top">${left || '<span class="spacer"></span>'}<h1>${title}</h1>${starBadge()}</header>`;
 const NAV = [['home', 'home', '홈'], ['picker', 'letters', '글자'], ['syll', 'build', '만들기'], ['words', 'play', '놀이'], ['friends', 'heart', '친구']];
-const navBar = () => `<nav class="nav-bar" aria-label="메뉴">${NAV.map(([v, i, l]) => `<button class="nv ${view === v ? 'on' : ''}" data-act="nav" data-v="${v}">${ic(i, 26)}<span>${l}</span></button>`).join('')}</nav>`;
+const navBar = () => `<nav class="nav-bar" aria-label="메뉴">${NAV.map(([v, i, l]) => `<button class="nv ${view === v || (v === 'words' && view === 'wlist') ? 'on' : ''}" data-act="nav" data-v="${v}">${ic(i, 26)}<span>${l}</span></button>`).join('')}</nav>`;
 function shell(html, nav = true) { $app.innerHTML = `<div class="screen ${nav ? 'has-nav' : ''}">${html}</div>${nav ? navBar() : ''}`; }
-function render() { ({ home, picker, letter, syll, words, game, friends, parent }[view] || home)(); }
+function render() { ({ home, picker, letter, syll, words, game, friends, parent, wlist, wwrite }[view] || home)(); }
 const nextLetter = () => { for (const [k, L] of [['cons', CONS], ['vow', VOWS]]) { const i = L.findIndex((x) => !S.traced[x.c]); if (i >= 0) return { k, i, l: L[i] }; } return { k: 'cons', i: 0, l: CONS[0] }; };
 
 /* ---------- 홈 ---------- */
@@ -212,11 +212,12 @@ function startTracer(l) {
     setTimeout(() => { if (next && !next.disabled) next.classList.add('pulse'); }, 600);
   });
 }
-function makeTracer(cv, strokes, onDone) {
+function makeTracer(cv, strokes, onDone, o = {}) {
+  const sc = o.sc || 1;
   const ctx = cv.getContext('2d'); let W = 0, dpr = 1;
   const cps = strokes.map((st) => { const pts = []; for (let j = 1; j < st.length; j++) { const [x0, y0] = st[j - 1], [x1, y1] = st[j], n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / 4)); for (let t = 0; t < n; t++) pts.push([x0 + (x1 - x0) * t / n, y0 + (y1 - y0) * t / n]); } pts.push(st[st.length - 1]); return pts; });
   let si = 0, p = -1, ink = [], drawing = false, shake = 0, raf = 0, t0 = performance.now();
-  const R = 15; // 따라 그릴 때 허용 거리(0~100 상자 기준): 아이 손에 맞게 넉넉하게
+  const R = o.R || 15; // 따라 그릴 때 허용 거리(0~100 상자 기준): 아이 손에 맞게 넉넉하게
   const size = () => { const r = cv.getBoundingClientRect(); dpr = window.devicePixelRatio || 1; W = Math.round(r.width); cv.width = W * dpr; cv.height = W * dpr; };
   const px = (x) => (x / 100) * W;
   const toBox = (e) => { const r = cv.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 100, ((e.clientY - r.top) / r.height) * 100]; };
@@ -225,21 +226,21 @@ function makeTracer(cv, strokes, onDone) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, W);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     for (let n = 0; n < strokes.length; n++) {
-      if (n < si) { path(strokes[n]); ctx.strokeStyle = '#2EC4B6'; ctx.lineWidth = px(13); ctx.stroke(); continue; }
-      path(strokes[n]); ctx.strokeStyle = n === si ? '#E4DFFF' : '#EFECFF'; ctx.lineWidth = px(15); ctx.stroke();
+      if (n < si) { path(strokes[n]); ctx.strokeStyle = '#2EC4B6'; ctx.lineWidth = px(13 * sc); ctx.stroke(); continue; }
+      path(strokes[n]); ctx.strokeStyle = n === si ? '#E4DFFF' : '#EFECFF'; ctx.lineWidth = px(15 * sc); ctx.stroke();
       path(strokes[n]); ctx.setLineDash([px(2.2), px(3.6)]); ctx.strokeStyle = n === si ? '#8F80FF' : '#C9C2F5'; ctx.lineWidth = px(1.6); ctx.stroke(); ctx.setLineDash([]);
     }
     // 현재 획: 시작점 안내(통통 튀는 점)와 번호
     if (si < strokes.length) {
       const st = strokes[si], b = Math.abs(Math.sin((now - t0) / 350)) * 2.2;
-      ctx.beginPath(); ctx.arc(px(st[0][0]), px(st[0][1]), px(10 + b), 0, 7); ctx.fillStyle = 'rgba(108,92,231,.18)'; ctx.fill(); ctx.beginPath(); ctx.arc(px(st[0][0]), px(st[0][1]), px(6), 0, 7); ctx.fillStyle = '#6C5CE7'; ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.font = `400 ${px(7)}px Jua, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(si + 1), px(st[0][0]), px(st[0][1]) + 1);
+      ctx.beginPath(); ctx.arc(px(st[0][0]), px(st[0][1]), px((10 + b) * sc), 0, 7); ctx.fillStyle = 'rgba(108,92,231,.18)'; ctx.fill(); ctx.beginPath(); ctx.arc(px(st[0][0]), px(st[0][1]), px(6 * sc), 0, 7); ctx.fillStyle = '#6C5CE7'; ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = `400 ${px(7 * sc)}px Jua, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(si + 1), px(st[0][0]), px(st[0][1]) + 1);
       // 진행 방향 화살표
       const q = st[Math.min(1, st.length - 1)], a = Math.atan2(q[1] - st[0][1], q[0] - st[0][0]);
-      ctx.save(); ctx.translate(px(st[0][0] + Math.cos(a) * (13 + b)), px(st[0][1] + Math.sin(a) * (13 + b))); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(px(4), 0); ctx.lineTo(px(-3), px(-4)); ctx.lineTo(px(-3), px(4)); ctx.closePath(); ctx.fillStyle = '#6C5CE7'; ctx.fill(); ctx.restore();
+      ctx.save(); ctx.translate(px(st[0][0] + Math.cos(a) * (13 + b) * sc), px(st[0][1] + Math.sin(a) * (13 + b) * sc)); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(px(4 * sc), 0); ctx.lineTo(px(-3 * sc), px(-4 * sc)); ctx.lineTo(px(-3 * sc), px(4 * sc)); ctx.closePath(); ctx.fillStyle = '#6C5CE7'; ctx.fill(); ctx.restore();
     }
     // 아이가 그린 선
-    if (ink.length > 1) { ctx.save(); if (shake > 0) ctx.translate(Math.sin(now / 25) * 3, 0); ctx.beginPath(); ink.forEach((q, j) => (j ? ctx.lineTo(px(q[0]), px(q[1])) : ctx.moveTo(px(q[0]), px(q[1])))); ctx.strokeStyle = shake > 0 ? '#FFB3BC' : '#FF7A8A'; ctx.lineWidth = px(9); ctx.stroke(); ctx.restore(); }
+    if (ink.length > 1) { ctx.save(); if (shake > 0) ctx.translate(Math.sin(now / 25) * 3, 0); ctx.beginPath(); ink.forEach((q, j) => (j ? ctx.lineTo(px(q[0]), px(q[1])) : ctx.moveTo(px(q[0]), px(q[1])))); ctx.strokeStyle = shake > 0 ? '#FFB3BC' : '#FF7A8A'; ctx.lineWidth = px(9 * sc); ctx.stroke(); ctx.restore(); }
     if (shake > 0) shake--;
     raf = requestAnimationFrame(frame);
   }
@@ -264,6 +265,65 @@ function makeTracer(cv, strokes, onDone) {
   cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   size(); const ro = new ResizeObserver(() => size()); ro.observe(cv); raf = requestAnimationFrame(frame);
   return { destroy() { cancelAnimationFrame(raf); ro.disconnect(); } };
+}
+
+/* ---------- 단어 따라 쓰기: 자음·모음 획을 글자 모양에 맞게 배치해서 한 글자씩 써요 ---------- */
+const JONG = ' ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ';
+const TWIN = { 'ㄲ': 'ㄱ', 'ㄸ': 'ㄷ', 'ㅃ': 'ㅂ', 'ㅆ': 'ㅅ', 'ㅉ': 'ㅈ' };
+const VERT = 'ㅏㅑㅓㅕㅣ', HORZ = 'ㅗㅛㅜㅠㅡ';
+const fit = (strokes, [x, y, w, h]) => {
+  const pts = strokes.flat(), xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), pad = 3;
+  const mx = (v) => (x1 - x0 < 1 ? x + w / 2 : x + pad + ((v - x0) / (x1 - x0)) * (w - 2 * pad));
+  const my = (v) => (y1 - y0 < 1 ? y + h / 2 : y + pad + ((v - y0) / (y1 - y0)) * (h - 2 * pad));
+  return strokes.map((st) => st.map((p) => [+mx(p[0]).toFixed(1), +my(p[1]).toFixed(1)]));
+};
+const jamo = (c) => { const l = CONS.find((x) => x.c === c) || VOWS.find((x) => x.c === c); return l ? l.strokes : null; };
+const inBox = (c, b) => { const s = TWIN[c] ? null : jamo(c); if (TWIN[c]) { const g = jamo(TWIN[c]); if (!g) return null; const [x, y, w, h] = b; return [...fit(g, [x, y, w * 0.54, h]), ...fit(g, [x + w * 0.46, y, w * 0.54, h])]; } return s ? fit(s, b) : null; };
+const COMPOUND = { 'ㅐ': ['ㅏ', 'ㅣ'], 'ㅒ': ['ㅑ', 'ㅣ'], 'ㅔ': ['ㅓ', 'ㅣ'], 'ㅖ': ['ㅕ', 'ㅣ'] }, MIXED = { 'ㅘ': ['ㅗ', 'ㅏ'], 'ㅝ': ['ㅜ', 'ㅓ'] };
+function syllStrokes(ch) {
+  const n = ch.charCodeAt(0) - 0xAC00; if (n < 0 || n > 11171) return null;
+  const ci = Math.floor(n / 588), vi = Math.floor((n % 588) / 28), fi = n % 28, c = CHO[ci], v = JUNG[vi], f = fi ? JONG[fi] : '';
+  if (f && !jamo(f)) return null;
+  const out = []; const add = (s) => { if (!s) return false; out.push(...s); return true; };
+  if (MIXED[v]) {
+    const [a, b] = MIXED[v], fin = !!f;
+    if (!add(inBox(c, fin ? [6, 4, 42, 32] : [4, 6, 44, 44]))) return null;
+    if (!add(inBox(a, fin ? [4, 40, 50, 26] : [4, 54, 52, 40])) || !add(inBox(b, fin ? [54, 4, 42, 62] : [54, 6, 42, 88]))) return null;
+    if (f && !add(inBox(f, [22, 68, 56, 28]))) return null;
+    return out;
+  }
+  const vertical = VERT.includes(v) || COMPOUND[v], horizontal = HORZ.includes(v);
+  if (!vertical && !horizontal) return null;
+  const B = vertical ? (f ? { c: [4, 6, 46, 44], v: [50, 4, 46, 56], f: [22, 64, 56, 32] } : { c: [4, 14, 46, 72], v: [50, 6, 46, 88] })
+    : (f ? { c: [24, 4, 52, 30], v: [6, 38, 88, 26], f: [22, 68, 56, 28] } : { c: [22, 4, 56, 46], v: [6, 52, 88, 44] });
+  if (!add(inBox(c, B.c))) return null;
+  if (COMPOUND[v]) { const [a, b] = COMPOUND[v], [x, y, w, h] = B.v; if (!add(inBox(a, [x, y, w * 0.6, h])) || !add(inBox(b, [x + w * 0.66, y, w * 0.34, h]))) return null; }
+  else if (!add(inBox(v, B.v))) return null;
+  if (f && !add(inBox(f, B.f))) return null;
+  return out;
+}
+const canWrite = (w) => [...w].every((ch) => syllStrokes(ch));
+let W = null;
+function wlist() {
+  const list = WORDS.map((w, i) => [w, i]).filter(([w]) => canWrite(w[0]));
+  shell(topbar(backBtn('words'), '단어 쓰기') + `<main class="wgrid">${list.map(([w, i]) => `<button class="wcard ${S.wrote[w[0]] ? 'done' : ''}" data-act="wword" data-i="${i}"><span class="em">${w[1]}</span><b>${esc(w[0])}</b>${S.wrote[w[0]] ? `<i class="done">${ic('check', 16)}</i>` : ''}</button>`).join('')}</main>`);
+}
+function wwrite() {
+  if (!W) return go('wlist', null, false);
+  const word = W.w[0], ch = word[W.i], strokes = syllStrokes(ch);
+  shell(topbar(backBtn('wlist'), '단어 쓰기') + `<main class="letter wword">
+    <button class="wpic" data-act="say" data-t="${esc(word)}"><span class="em">${W.w[1]}</span>${ic('speaker', 22)}</button>
+    <div class="syl-row">${[...word].map((c, k) => `<span class="sy ${k < W.i ? 'ok' : k === W.i ? 'cur' : ''}">${k < W.i ? c : k === W.i ? '' : '·'}</span>`).join('')}</div>
+    <div class="stage"><canvas id="cv" aria-label="글자 따라 쓰기 칸"></canvas></div></main>`, false);
+  stopTracer(); const cv = document.getElementById('cv');
+  tracer = makeTracer(cv, strokes, () => {
+    burstAt(cv, 14, 110); flash(cv.parentElement, 'glowc'); W.i++;
+    if (W.i < word.length) { sfx.pop(); setTimeout(wwrite, 700); return; }
+    S.wrote[word] = 1; save(); addStars(2); celebrate(); setTimeout(() => speak(word), 1900);
+    setTimeout(() => { stopTracer(); view = 'wlist'; W = null; render(); }, 3300);
+  }, { R: 10, sc: 0.72 });
+  setTimeout(() => speak(ch), 250);
 }
 
 /* ---------- 별·칭찬 ---------- */
@@ -314,6 +374,7 @@ let G = null;
 function words() {
   shell(topbar(null, '단어 놀이') + `<main class="lvl">
     <button class="lv l1" data-act="game" data-tier="1"><span class="em">🐰🍎</span><div><b>쉬운 단어</b><small>받침 없는 글자</small></div>${ic('next', 24)}</button>
+    <button class="lv l3" data-act="go" data-v="wlist"><span class="em">✏️🐰</span><div><b>단어 따라 쓰기</b><small>글자를 하나씩 써 봐요</small></div>${ic('next', 24)}</button>
     <button class="lv l2" data-act="game" data-tier="2"><span class="em">🏠⭐</span><div><b>조금 더 어려운 단어</b><small>받침이 있는 글자</small></div>${ic('next', 24)}</button></main>`);
 }
 function startGame(tier) {
@@ -391,6 +452,7 @@ $app.addEventListener('click', async (e) => {
   if (a === 'step') { param = { k: param.k, i: param.i + +t.dataset.d }; return letter(); }
   if (a === 'replay') { const s = document.getElementById('stage'); const { k, i } = param; s.innerHTML = seeHtml((k === 'cons' ? CONS : VOWS)[i]); return; }
   if (a === 'buddy') { S.buddy = t.dataset.id; save(); sfx.pick(t.dataset.id); const nm = (FRIENDS.find((f) => f.id === t.dataset.id) || {}).name; setTimeout(() => speak(nm, t.dataset.id), 800); friends(); const nt = document.querySelector('.fr:not(.lock) svg.mascot'); const el = [...document.querySelectorAll('.fr')].find((x) => x.dataset.id === t.dataset.id); if (el) { flash(el.querySelector('svg.mascot'), 'jump'); burstAt(el, 12, 90); } return; }
+  if (a === 'wword') { sfx.pop(); W = { w: WORDS[+t.dataset.i], i: 0 }; return go('wwrite'); }
   if (a === 'say') { speak(t.dataset.t); sfx.pop(); const m = t.querySelector('svg.mascot') || t.closest('.fr')?.querySelector('svg.mascot'); if (m) flash(m, 'jump'); return; }
   if (a === 'pc') { sy.c = t.dataset.c; syll(); return popResult(); }
   if (a === 'pv') { sy.v = t.dataset.c; syll(); return popResult(); }
