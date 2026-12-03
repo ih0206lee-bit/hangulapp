@@ -1,7 +1,7 @@
 'use strict';
 /* 한글 친구 — 유아용 한글 익히기. 서버 없이 이 기기에만 저장합니다. */
 const KEY = 'hangulapp.v1';
-const APP_VERSION = 'v8'; // sw.js의 VERSION과 같게 유지
+const APP_VERSION = 'v9'; // sw.js의 VERSION과 같게 유지
 const CFG = window.APP_CONFIG || {};
 const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 const plugin = (n) => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n]) || null;
@@ -328,9 +328,10 @@ function syllStrokes(ch) {
 }
 const canWrite = (w) => [...w].every((ch) => syllStrokes(ch));
 let W = null;
+let wfilter = 0;
 function wlist() {
-  const list = WORDS.map((w, i) => [w, i]).filter(([w]) => canWrite(w[0]));
-  shell(topbar(backBtn('words'), '단어 쓰기') + `<main class="wgrid">${list.map(([w, i]) => `<button class="wcard ${S.wrote[w[0]] ? 'done' : ''}" data-act="wword" data-i="${i}"><span class="em">${w[1]}</span><b>${esc(w[0])}</b>${S.wrote[w[0]] ? `<i class="done">${ic('check', 16)}</i>` : ''}</button>`).join('')}</main>`);
+  const list = WORDS.map((w, i) => [w, i]).filter(([w]) => canWrite(w[0]) && (wfilter === 0 || w[2] === wfilter));
+  shell(topbar(backBtn('words'), '단어 쓰기') + `<div class="seg">${[['전체', 0], ['쉬운', 1], ['받침', 2]].map(([l, k]) => `<button class="${wfilter === k ? 'on' : ''}" data-act="wf" data-k="${k}">${l}</button>`).join('')}</div><main class="wgrid">${list.map(([w, i]) => `<button class="wcard ${S.wrote[w[0]] ? 'done' : ''}" data-act="wword" data-i="${i}"><span class="em">${w[1]}</span><b>${esc(w[0])}</b>${S.wrote[w[0]] ? `<i class="done">${ic('check', 16)}</i>` : ''}</button>`).join('')}</main>`);
 }
 function wwrite() {
   if (!W) return go('wlist', null, false);
@@ -475,6 +476,7 @@ $app.addEventListener('click', async (e) => {
   if (a === 'step') { param = { k: param.k, i: param.i + +t.dataset.d }; return letter(); }
   if (a === 'replay') { const s = document.getElementById('stage'); const { k, i } = param; s.innerHTML = seeHtml((k === 'cons' ? CONS : VOWS)[i]); return; }
   if (a === 'buddy') { S.buddy = t.dataset.id; save(); sfx.pick(t.dataset.id); const nm = (FRIENDS.find((f) => f.id === t.dataset.id) || {}).name; setTimeout(() => speak(nm, t.dataset.id), 800); friends(); const nt = document.querySelector('.fr:not(.lock) svg.mascot'); const el = [...document.querySelectorAll('.fr')].find((x) => x.dataset.id === t.dataset.id); if (el) { flash(el.querySelector('svg.mascot'), 'jump'); burstAt(el, 12, 90); } return; }
+  if (a === 'wf') { wfilter = +t.dataset.k; sfx.pop(); return wlist(); }
   if (a === 'wword') { sfx.pop(); W = { w: WORDS[+t.dataset.i], i: 0 }; return go('wwrite'); }
   if (a === 'say') { speak(t.dataset.t); sfx.pop(); const m = t.querySelector('svg.mascot') || t.closest('.fr')?.querySelector('svg.mascot'); if (m) flash(m, 'jump'); return; }
   if (a === 'pc') { sy.c = t.dataset.c; syll(); return popResult(); }
