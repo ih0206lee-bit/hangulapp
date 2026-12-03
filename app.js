@@ -33,6 +33,8 @@ async function speak(text, who) {
 }
 // 효과음: 오디오 파일 없이 만든 만화 같은 소리(음이 미끄러지고 떨리는 소리)
 let AC = null;
+let MS = null;
+function master() { if (!MS || MS.ctx !== AC) { const lp = AC.createBiquadFilter(), g = AC.createGain(); lp.type = 'lowpass'; lp.frequency.value = 1800; lp.Q.value = 0.5; g.gain.value = 0.7; lp.connect(g); g.connect(AC.destination); MS = lp; MS.ctx = AC; } return MS; }
 function note(f0, f1, at, dur, o = {}) {
   const t = AC.currentTime + at, os = AC.createOscillator(), g = AC.createGain(), fl = AC.createBiquadFilter();
   os.type = o.type || 'triangle'; os.frequency.setValueAtTime(f0, t); os.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur * (o.glide || 1));
@@ -41,7 +43,7 @@ function note(f0, f1, at, dur, o = {}) {
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.setValueAtTime(v, t + Math.max(a, dur * 0.6)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   if (o.vib) { const l = AC.createOscillator(), lg = AC.createGain(); l.frequency.value = o.vib; lg.gain.value = f0 * 0.05; l.connect(lg); lg.connect(os.frequency); l.start(t); l.stop(t + dur + 0.05); }
   if (o.trem) { const l = AC.createOscillator(), lg = AC.createGain(); l.frequency.value = o.trem; lg.gain.value = v * 0.5; l.connect(lg); lg.connect(g.gain); l.start(t); l.stop(t + dur + 0.05); }
-  os.connect(fl); fl.connect(g); g.connect(AC.destination); os.start(t); os.stop(t + dur + 0.05);
+  os.connect(fl); fl.connect(g); g.connect(master()); os.start(t); os.stop(t + dur + 0.05);
 }
 function play(seq) {
   if (!S.sound) return;
@@ -51,32 +53,32 @@ function play(seq) {
 function cry(kind, m = 1, at = 0) {
   const sad = m < 1, s = sad ? 1.35 : 1;
   switch (kind) {
-    case 'bunny': { for (let k = 0; k < 3; k++) note(900 * m, 1700 * m, at + k * 0.2 * s, 0.17 * s, { type: 'triangle', vib: 14, v: 0.28 }); return at + 0.62 * s; }
+    case 'bunny': { for (let k = 0; k < 3; k++) note(520 * m, 880 * m, at + k * 0.22 * s, 0.2 * s, { type: 'sine', vib: 8, v: 0.28 }); return at + 0.62 * s; }
     case 'bear': note(150 * m, 230 * m, at, 0.5 * s, { type: 'sawtooth', lp: 650, vib: 5, v: 0.3, glide: 0.5 }); note(230 * m, 130 * m, at + 0.5 * s, 0.45 * s, { type: 'sawtooth', lp: 600, vib: 5, v: 0.28 }); return at + 0.95 * s;
-    case 'chick': { for (let k = 0; k < 4; k++) { note(2300 * m, 3300 * m, at + k * 0.2 * s, 0.09 * s, { type: 'sine', v: 0.22 }); note(3300 * m, 2400 * m, at + k * 0.2 * s + 0.09 * s, 0.09 * s, { type: 'sine', v: 0.22 }); } return at + 0.8 * s; }
-    case 'cat': note(520 * m, 980 * m, at, 0.8 * s, { type: 'sawtooth', bp: [900, 2400], v: 0.34, vib: 7, glide: 0.45 }); note(980 * m, 480 * m, at + 0.8 * s, 0.35 * s, { type: 'sawtooth', bp: [2400, 800], v: 0.28 }); return at + 1.15 * s;
+    case 'chick': { for (let k = 0; k < 4; k++) { note(900 * m, 1300 * m, at + k * 0.22 * s, 0.1 * s, { type: 'sine', v: 0.22 }); note(1300 * m, 950 * m, at + k * 0.22 * s + 0.1 * s, 0.1 * s, { type: 'sine', v: 0.22 }); } return at + 0.8 * s; }
+    case 'cat': note(330 * m, 560 * m, at, 0.8 * s, { type: 'sawtooth', bp: [700, 1500], v: 0.34, vib: 7, glide: 0.45 }); note(560 * m, 300 * m, at + 0.8 * s, 0.35 * s, { type: 'sawtooth', bp: [1500, 600], v: 0.28 }); return at + 1.15 * s;
     case 'dog': { for (let k = 0; k < 2; k++) { note(330 * m, 170 * m, at + k * 0.3 * s, 0.22 * s, { type: 'sawtooth', lp: 1000, v: 0.34, att: 0.005 }); } return at + 0.55 * s; }
     case 'panda': { for (let k = 0; k < 3; k++) note((520 - k * 60) * m, (330 - k * 40) * m, at + k * 0.22 * s, 0.26 * s, { type: 'sine', v: 0.4, att: 0.004 }); note(220 * m, 200 * m, at + 0.1, 0.7 * s, { type: 'triangle', v: 0.1, vib: 4 }); return at + 0.75 * s; }
-    case 'fox': { for (let k = 0; k < 2; k++) { note(800 * m, 1900 * m, at + k * 0.34 * s, 0.17 * s, { type: 'sawtooth', bp: [1500, 3000], v: 0.3, vib: 10 }); note(1900 * m, 1000 * m, at + k * 0.34 * s + 0.17 * s, 0.14 * s, { type: 'sawtooth', bp: [3000, 1500], v: 0.26 }); } return at + 0.7 * s; }
+    case 'fox': { for (let k = 0; k < 2; k++) { note(520 * m, 1000 * m, at + k * 0.34 * s, 0.17 * s, { type: 'sawtooth', bp: [1000, 1700], v: 0.3, vib: 10 }); note(1000 * m, 560 * m, at + k * 0.34 * s + 0.17 * s, 0.14 * s, { type: 'sawtooth', bp: [1700, 900], v: 0.26 }); } return at + 0.7 * s; }
     case 'frog': { for (let k = 0; k < 2; k++) note(110 * m, 190 * m, at + k * 0.38 * s, 0.34 * s, { type: 'square', lp: 700, trem: 28, v: 0.3, glide: 0.7 }); return at + 0.75 * s; }
-    default: { const f = 500 * (VOICE[kind] || 1.5) / 1.5; note(f * m, f * 1.6 * m, at, 0.35 * s, { type: 'triangle', vib: 9, v: 0.28 }); note(f * 1.6 * m, f * m, at + 0.35 * s, 0.35 * s, { type: 'triangle', vib: 9, v: 0.26 }); return at + 0.7 * s; }
+    default: { const f = 340 * (VOICE[kind] || 1.5) / 1.5; note(f * m, f * 1.6 * m, at, 0.35 * s, { type: 'triangle', vib: 9, v: 0.28 }); note(f * 1.6 * m, f * m, at + 0.35 * s, 0.35 * s, { type: 'triangle', vib: 9, v: 0.26 }); return at + 0.7 * s; }
   }
 }
 const buddy = () => curFriend().id;
 // 반짝이는 팡파르(길고 또렷하게): 도-미-솔-도 올라간 뒤 화음
 function fanfare(at = 0) {
-  [523, 659, 784, 1047].forEach((f, k) => note(f, f, at + k * 0.14, 0.4, { v: 0.2 }));
-  [1047, 1319, 1568].forEach((f) => note(f, f, at + 0.62, 0.9, { v: 0.14, type: 'sine' }));
-  [2093, 2637, 3136, 2637, 3136, 4186].forEach((f, k) => note(f, f, at + 0.7 + k * 0.1, 0.25, { v: 0.07, type: 'sine' }));
+  [392, 494, 587, 784].forEach((f, k) => note(f, f, at + k * 0.14, 0.4, { v: 0.2 }));
+  [784, 988, 1175].forEach((f) => note(f, f, at + 0.62, 0.9, { v: 0.14, type: 'sine' }));
+  [1175, 1319, 1568, 1319, 1568, 1760].forEach((f, k) => note(f, f, at + 0.7 + k * 0.1, 0.25, { v: 0.05, type: 'sine' }));
   return at + 1.6;
 }
 const sfx = {
   tap: (who) => play(() => { const k = who || buddy(); cry(k, 1.1, 0); }),
-  ok: (who) => play(() => { const e = cry(who || buddy(), 1.25, 0); fanfare(e * 0.7); }),
+  ok: (who) => play(() => { const e = cry(who || buddy(), 1.12, 0); fanfare(e * 0.7); }),
   no: (who) => play(() => { const e = cry(who || buddy(), 0.72, 0); note(420, 300, e, 0.3, { type: 'triangle', v: 0.2, vib: 10 }); note(330, 190, e + 0.3, 0.55, { type: 'triangle', v: 0.2, vib: 10 }); }),
-  star: () => play(() => { [1319, 1568, 1976, 2637, 3136].forEach((f, k) => note(f, f, k * 0.09, 0.55, { type: 'sine', v: 0.16 })); }),
-  cheer: (who) => play(() => { const e = cry(who || buddy(), 1.3, 0); const e2 = cry(who || buddy(), 1.5, e); fanfare(e2 * 0.75); }),
-  stroke: (who) => play(() => { cry(who || buddy(), 1.25, 0); note(1568, 1568, 0.1, 0.4, { type: 'sine', v: 0.12 }); }),
+  star: () => play(() => { [784, 988, 1175, 1568].forEach((f, k) => note(f, f, k * 0.09, 0.55, { type: 'sine', v: 0.14 })); }),
+  cheer: (who) => play(() => { const e = cry(who || buddy(), 1.12, 0); const e2 = cry(who || buddy(), 1.25, e); fanfare(e2 * 0.75); }),
+  stroke: (who) => play(() => { cry(who || buddy(), 1.25, 0); note(988, 988, 0.1, 0.4, { type: 'sine', v: 0.1 }); }),
   oops: (who) => play(() => { cry(who || buddy(), 0.75, 0); }),
   pop: () => play(() => note(700, 420, 0, 0.1, { type: 'sine', v: 0.1 })),
 };
