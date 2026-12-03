@@ -1,0 +1,17 @@
+{
+  "name": "한글 친구",
+  "short_name": "한글 친구",
+  "description": "자음과 모음, 글자, 쉬운 단어를 소리와 따라 쓰기로 익히는 유아용 한글 앱",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#fff4dc",
+  "theme_color": "#fff4dc",
+  "lang": "ko",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
