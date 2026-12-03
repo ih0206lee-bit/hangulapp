@@ -1,7 +1,7 @@
 'use strict';
 /* 한글 친구 — 유아용 한글 익히기. 서버 없이 이 기기에만 저장합니다. */
 const KEY = 'hangulapp.v1';
-const APP_VERSION = 'v7'; // sw.js의 VERSION과 같게 유지
+const APP_VERSION = 'v8'; // sw.js의 VERSION과 같게 유지
 const CFG = window.APP_CONFIG || {};
 const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 const plugin = (n) => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n]) || null;
@@ -50,13 +50,30 @@ function note(f0, f1, at, dur, o = {}) {
   if (o.trem) { const l = AC.createOscillator(), lg = AC.createGain(); l.frequency.value = o.trem; lg.gain.value = v * 0.5; l.connect(lg); lg.connect(g.gain); l.start(t); l.stop(t + dur + 0.05); }
   os.connect(fl); fl.connect(g); g.connect(master()); os.start(t); os.stop(t + dur + 0.05);
 }
+// 무료(CC0) 효과음 파일: sounds/이름-1~4.mp3 (4가지 중 번갈아 재생). 못 불러오면 아래의 합성음으로 대신합니다.
+const BUF = {};
+const SAMPLES = ['ding-correct', 'victory', 'level-complete', 'star', 'dog-bark', 'cat-meow', 'frog-croak', 'chirp', 'growl-small', 'bonk', 'jump-cartoon', 'creature-hurt', 'error', 'pop'];
+(function loadSamples() {
+  let dc; try { dc = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 32000); } catch (e) { return; }
+  for (const n of SAMPLES) for (let v = 1; v <= 4; v++) {
+    fetch(`sounds/${n}-${v}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).then((ab) => new Promise((ok, no) => dc.decodeAudioData(ab, ok, no))).then((b) => { (BUF[n] = BUF[n] || []).push(b); }).catch(() => {});
+  }
+})();
+function sample(name, at = 0, rate = 1, gain = 0.9) {
+  const bs = BUF[name]; if (!bs || !bs.length) return 0;
+  const b = bs[Math.floor(Math.random() * bs.length)], src = AC.createBufferSource(), g = AC.createGain();
+  src.buffer = b; src.playbackRate.value = rate; g.gain.value = gain; src.connect(g); g.connect(master()); src.start(AC.currentTime + at);
+  return b.duration / rate;
+}
 function play(seq) {
   if (!S.sound) return;
   try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); seq(); } catch (e) { /* ignore */ }
 }
 // 캐릭터마다 다른 울음소리. m>1이면 신나는(높은) 소리, m<1이면 시무룩한(낮고 느린) 소리. 끝나는 시각을 돌려줌
+const CRY = { bunny: ['jump-cartoon', 1], bear: ['growl-small', 1], chick: ['chirp', 3], cat: ['cat-meow', 1], dog: ['dog-bark', 1], panda: ['bonk', 2], fox: ['creature-hurt', 1], frog: ['frog-croak', 2] };
 function cry(kind, m = 1, at = 0) {
-  const sad = m < 1, s = sad ? 1.35 : 1;
+  const sad = m < 1, s = sad ? 1.35 : 1, cr = CRY[kind];
+  if (cr && BUF[cr[0]]) { let t = at; for (let k = 0; k < cr[1]; k++) t += sample(cr[0], t, sad ? 0.8 : 1.0) + 0.12; return t; }
   switch (kind) {
     case 'bunny': { for (let k = 0; k < 3; k++) note(520 * m, 880 * m, at + k * 0.22 * s, 0.2 * s, { type: 'sine', vib: 8, v: 0.28 }); return at + 0.62 * s; }
     case 'bear': note(150 * m, 230 * m, at, 0.5 * s, { type: 'sawtooth', lp: 650, vib: 5, v: 0.3, glide: 0.5 }); note(230 * m, 130 * m, at + 0.5 * s, 0.45 * s, { type: 'sawtooth', lp: 600, vib: 5, v: 0.28 }); return at + 0.95 * s;
@@ -72,6 +89,7 @@ function cry(kind, m = 1, at = 0) {
 const buddy = () => curFriend().id;
 // 반짝이는 팡파르(길고 또렷하게): 도-미-솔-도 올라간 뒤 화음
 function fanfare(at = 0) {
+  if (BUF['ding-correct']) { sample('ding-correct', at); return at + 1; }
   [392, 494, 587, 784].forEach((f, k) => note(f, f, at + k * 0.14, 0.4, { v: 0.2 }));
   [784, 988, 1175].forEach((f) => note(f, f, at + 0.62, 0.9, { v: 0.14, type: 'sine' }));
   [1175, 1319, 1568, 1319, 1568, 1760].forEach((f, k) => note(f, f, at + 0.7 + k * 0.1, 0.25, { v: 0.05, type: 'sine' }));
@@ -80,13 +98,13 @@ function fanfare(at = 0) {
 const sfx = {
   tap: (who) => play(() => { const k = who || buddy(); cry(k, 1.1, 0); }),
   ok: (who) => play(() => { const e = cry(who || buddy(), 1.12, 0); fanfare(e * 0.7); }),
-  no: (who) => play(() => { const e = cry(who || buddy(), 0.72, 0); note(420, 300, e, 0.3, { type: 'triangle', v: 0.2, vib: 10 }); note(330, 190, e + 0.3, 0.55, { type: 'triangle', v: 0.2, vib: 10 }); }),
-  star: () => play(() => { [784, 988, 1175, 1568].forEach((f, k) => note(f, f, k * 0.09, 0.55, { type: 'sine', v: 0.14 })); }),
-  cheer: (who) => play(() => { const e = cry(who || buddy(), 1.12, 0); const e2 = cry(who || buddy(), 1.25, e); fanfare(e2 * 0.75); }),
+  no: (who) => play(() => { const e = cry(who || buddy(), 0.72, 0); if (BUF.error) { sample('error', e, 1, 0.6); return; } note(420, 300, e, 0.3, { type: 'triangle', v: 0.2, vib: 10 }); note(330, 190, e + 0.3, 0.55, { type: 'triangle', v: 0.2, vib: 10 }); }),
+  star: () => play(() => { if (BUF.star) { sample('star'); return; } [784, 988, 1175, 1568].forEach((f, k) => note(f, f, k * 0.09, 0.55, { type: 'sine', v: 0.14 })); }),
+  cheer: (who) => play(() => { if (BUF.victory) { const e = cry(who || buddy(), 1, 0), e2 = cry(who || buddy(), 1.05, e + 0.1); sample('victory', e2 * 0.55); return; } const e = cry(who || buddy(), 1.12, 0); const e2 = cry(who || buddy(), 1.25, e); fanfare(e2 * 0.75); }),
   stroke: (who) => play(() => { cry(who || buddy(), 1.25, 0); note(988, 988, 0.1, 0.4, { type: 'sine', v: 0.1 }); }),
   oops: (who) => play(() => { cry(who || buddy(), 0.75, 0); }),
   pick: (who) => play(() => { cry(who || buddy(), 1, 0); }),
-  pop: () => play(() => note(700, 420, 0, 0.1, { type: 'sine', v: 0.1 })),
+  pop: () => play(() => { if (BUF.pop) { sample('pop', 0, 1, 0.5); return; } note(700, 420, 0, 0.1, { type: 'sine', v: 0.1 }); }),
 };
 
 /* ---------- 캐릭터(직접 그린 SVG) ---------- */
