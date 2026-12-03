@@ -1,7 +1,7 @@
 'use strict';
 /* 한글 친구 — 유아용 한글 익히기. 서버 없이 이 기기에만 저장합니다. */
 const KEY = 'hangulapp.v1';
-const APP_VERSION = 'v4'; // sw.js의 VERSION과 같게 유지
+const APP_VERSION = 'v5'; // sw.js의 VERSION과 같게 유지
 const CFG = window.APP_CONFIG || {};
 const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 const plugin = (n) => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n]) || null;
@@ -11,7 +11,7 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 /* ---------- 저장 ---------- */
-const defaults = () => ({ stars: 0, traced: {}, wordsOk: 0, rate: 0.85, sound: true, seenFriends: 1 });
+const defaults = () => ({ stars: 0, traced: {}, wordsOk: 0, rate: 0.85, sound: true, seenFriends: 1, buddy: '' });
 let S = (() => { try { return Object.assign(defaults(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return defaults(); } })();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ } };
 
@@ -35,23 +35,50 @@ async function speak(text, who) {
 let AC = null;
 function note(f0, f1, at, dur, o = {}) {
   const t = AC.currentTime + at, os = AC.createOscillator(), g = AC.createGain(), fl = AC.createBiquadFilter();
-  os.type = o.type || 'triangle'; os.frequency.setValueAtTime(f0, t); os.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
-  fl.type = 'lowpass'; fl.frequency.value = o.lp || 5000;
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(o.v || 0.2, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  if (o.vib) { const l = AC.createOscillator(), lg = AC.createGain(); l.frequency.value = o.vib; lg.gain.value = f0 * 0.06; l.connect(lg); lg.connect(os.frequency); l.start(t); l.stop(t + dur + 0.05); }
+  os.type = o.type || 'triangle'; os.frequency.setValueAtTime(f0, t); os.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur * (o.glide || 1));
+  if (o.bp) { fl.type = 'bandpass'; fl.Q.value = 3; fl.frequency.setValueAtTime(o.bp[0], t); fl.frequency.exponentialRampToValueAtTime(o.bp[1], t + dur); } else { fl.type = 'lowpass'; fl.frequency.value = o.lp || 5000; }
+  const v = (o.v || 0.25) * (o.bp ? 2.6 : 1), a = o.att || 0.02;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.setValueAtTime(v, t + Math.max(a, dur * 0.6)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  if (o.vib) { const l = AC.createOscillator(), lg = AC.createGain(); l.frequency.value = o.vib; lg.gain.value = f0 * 0.05; l.connect(lg); lg.connect(os.frequency); l.start(t); l.stop(t + dur + 0.05); }
+  if (o.trem) { const l = AC.createOscillator(), lg = AC.createGain(); l.frequency.value = o.trem; lg.gain.value = v * 0.5; l.connect(lg); lg.connect(g.gain); l.start(t); l.stop(t + dur + 0.05); }
   os.connect(fl); fl.connect(g); g.connect(AC.destination); os.start(t); os.stop(t + dur + 0.05);
 }
 function play(seq) {
   if (!S.sound) return;
   try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); seq(); } catch (e) { /* ignore */ }
 }
+// 캐릭터마다 다른 울음소리. m>1이면 신나는(높은) 소리, m<1이면 시무룩한(낮고 느린) 소리. 끝나는 시각을 돌려줌
+function cry(kind, m = 1, at = 0) {
+  const sad = m < 1, s = sad ? 1.35 : 1;
+  switch (kind) {
+    case 'bunny': { for (let k = 0; k < 3; k++) note(900 * m, 1700 * m, at + k * 0.2 * s, 0.17 * s, { type: 'triangle', vib: 14, v: 0.28 }); return at + 0.62 * s; }
+    case 'bear': note(150 * m, 230 * m, at, 0.5 * s, { type: 'sawtooth', lp: 650, vib: 5, v: 0.3, glide: 0.5 }); note(230 * m, 130 * m, at + 0.5 * s, 0.45 * s, { type: 'sawtooth', lp: 600, vib: 5, v: 0.28 }); return at + 0.95 * s;
+    case 'chick': { for (let k = 0; k < 4; k++) { note(2300 * m, 3300 * m, at + k * 0.2 * s, 0.09 * s, { type: 'sine', v: 0.22 }); note(3300 * m, 2400 * m, at + k * 0.2 * s + 0.09 * s, 0.09 * s, { type: 'sine', v: 0.22 }); } return at + 0.8 * s; }
+    case 'cat': note(520 * m, 980 * m, at, 0.8 * s, { type: 'sawtooth', bp: [900, 2400], v: 0.34, vib: 7, glide: 0.45 }); note(980 * m, 480 * m, at + 0.8 * s, 0.35 * s, { type: 'sawtooth', bp: [2400, 800], v: 0.28 }); return at + 1.15 * s;
+    case 'dog': { for (let k = 0; k < 2; k++) { note(330 * m, 170 * m, at + k * 0.3 * s, 0.22 * s, { type: 'sawtooth', lp: 1000, v: 0.34, att: 0.005 }); } return at + 0.55 * s; }
+    case 'panda': { for (let k = 0; k < 3; k++) note((520 - k * 60) * m, (330 - k * 40) * m, at + k * 0.22 * s, 0.26 * s, { type: 'sine', v: 0.4, att: 0.004 }); note(220 * m, 200 * m, at + 0.1, 0.7 * s, { type: 'triangle', v: 0.1, vib: 4 }); return at + 0.75 * s; }
+    case 'fox': { for (let k = 0; k < 2; k++) { note(800 * m, 1900 * m, at + k * 0.34 * s, 0.17 * s, { type: 'sawtooth', bp: [1500, 3000], v: 0.3, vib: 10 }); note(1900 * m, 1000 * m, at + k * 0.34 * s + 0.17 * s, 0.14 * s, { type: 'sawtooth', bp: [3000, 1500], v: 0.26 }); } return at + 0.7 * s; }
+    case 'frog': { for (let k = 0; k < 2; k++) note(110 * m, 190 * m, at + k * 0.38 * s, 0.34 * s, { type: 'square', lp: 700, trem: 28, v: 0.3, glide: 0.7 }); return at + 0.75 * s; }
+    default: { const f = 500 * (VOICE[kind] || 1.5) / 1.5; note(f * m, f * 1.6 * m, at, 0.35 * s, { type: 'triangle', vib: 9, v: 0.28 }); note(f * 1.6 * m, f * m, at + 0.35 * s, 0.35 * s, { type: 'triangle', vib: 9, v: 0.26 }); return at + 0.7 * s; }
+  }
+}
+const buddy = () => curFriend().id;
+// 반짝이는 팡파르(길고 또렷하게): 도-미-솔-도 올라간 뒤 화음
+function fanfare(at = 0) {
+  [523, 659, 784, 1047].forEach((f, k) => note(f, f, at + k * 0.14, 0.4, { v: 0.2 }));
+  [1047, 1319, 1568].forEach((f) => note(f, f, at + 0.62, 0.9, { v: 0.14, type: 'sine' }));
+  [2093, 2637, 3136, 2637, 3136, 4186].forEach((f, k) => note(f, f, at + 0.7 + k * 0.1, 0.25, { v: 0.07, type: 'sine' }));
+  return at + 1.6;
+}
 const sfx = {
-  tap: () => play(() => note(900, 450, 0, 0.09, { type: 'sine', v: 0.16 })),
-  ok: () => play(() => { [523, 659, 784, 1047, 1319].forEach((f, k) => note(f, f * 1.01, k * 0.07, 0.22, { v: 0.16 })); note(500, 1500, 0, 0.3, { type: 'sine', v: 0.08 }); }),
-  no: () => play(() => { note(420, 300, 0, 0.18, { type: 'square', v: 0.07, lp: 1200, vib: 14 }); note(330, 190, 0.2, 0.34, { type: 'square', v: 0.07, lp: 1000, vib: 12 }); }),
-  star: () => play(() => [1319, 1568, 1976, 2637].forEach((f, k) => note(f, f, k * 0.06, 0.25, { type: 'sine', v: 0.12 }))),
-  cheer: () => play(() => { note(380, 760, 0, 0.22, { type: 'sawtooth', v: 0.07, lp: 1800, vib: 9 }); note(760, 1010, 0.22, 0.3, { type: 'sawtooth', v: 0.07, lp: 2000, vib: 9 }); [1047, 1319, 1568, 2093].forEach((f, k) => note(f, f, 0.5 + k * 0.07, 0.25, { v: 0.12 })); }),
-  hello: () => play(() => { note(700, 1100, 0, 0.1, { type: 'sine', v: 0.14 }); note(900, 1300, 0.1, 0.12, { type: 'sine', v: 0.14 }); }),
+  tap: (who) => play(() => { const k = who || buddy(); cry(k, 1.1, 0); }),
+  ok: (who) => play(() => { const e = cry(who || buddy(), 1.25, 0); fanfare(e * 0.7); }),
+  no: (who) => play(() => { const e = cry(who || buddy(), 0.72, 0); note(420, 300, e, 0.3, { type: 'triangle', v: 0.2, vib: 10 }); note(330, 190, e + 0.3, 0.55, { type: 'triangle', v: 0.2, vib: 10 }); }),
+  star: () => play(() => { [1319, 1568, 1976, 2637, 3136].forEach((f, k) => note(f, f, k * 0.09, 0.55, { type: 'sine', v: 0.16 })); }),
+  cheer: (who) => play(() => { const e = cry(who || buddy(), 1.3, 0); const e2 = cry(who || buddy(), 1.5, e); fanfare(e2 * 0.75); }),
+  stroke: (who) => play(() => { cry(who || buddy(), 1.25, 0); note(1568, 1568, 0.1, 0.4, { type: 'sine', v: 0.12 }); }),
+  oops: (who) => play(() => { cry(who || buddy(), 0.75, 0); }),
+  pop: () => play(() => note(900, 450, 0, 0.09, { type: 'sine', v: 0.16 })),
 };
 
 /* ---------- 캐릭터(직접 그린 SVG) ---------- */
@@ -84,7 +111,7 @@ function mascot(kind, size = 120, mood = 'happy') {
 }
 const friendOf = (i) => FRIENDS[i % FRIENDS.length];
 const unlockedFriends = () => FRIENDS.filter((f) => S.stars >= f.need);
-const curFriend = () => { const u = unlockedFriends(); return u[(S.stars + u.length) % u.length] || FRIENDS[0]; };
+const curFriend = () => { const u = unlockedFriends(); return u.find((f) => f.id === S.buddy) || u[0] || FRIENDS[0]; };
 
 /* ---------- 아이콘(직접 그린 선 아이콘) ---------- */
 const IC = {
@@ -220,7 +247,7 @@ function makeTracer(cv, strokes, onDone) {
     if (p >= cp.length - 2) finishStroke();
   }
   function finishStroke() {
-    si++; p = -1; ink = []; drawing = false; sfx.ok(); burstAt(cv, 10, 90); flash(cv.parentElement, 'glowc');
+    si++; p = -1; ink = []; drawing = false; if (si < strokes.length) sfx.stroke(); burstAt(cv, 10, 90); flash(cv.parentElement, 'glowc');
     if (si >= strokes.length) { onDone(); }
   }
   function down(e) {
@@ -230,7 +257,7 @@ function makeTracer(cv, strokes, onDone) {
     ink.push(b); move(b);
   }
   function mv(e) { if (!drawing) return; e.preventDefault(); const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; for (const ev of (evs.length ? evs : [e])) { const b = toBox(ev); ink.push(b); move(b); if (si >= strokes.length) break; } }
-  function up() { if (!drawing) return; drawing = false; if (si < strokes.length && p < cps[si].length - 2) { if (p < 0 || ink.length > 4) { shake = 14; sfx.no(); flash(cv.parentElement, 'oops'); if (p < 3) { ink = []; p = -1; } } } }
+  function up() { if (!drawing) return; drawing = false; if (si < strokes.length && p < cps[si].length - 2) { if (p < 0 || ink.length > 4) { shake = 14; sfx.oops(); flash(cv.parentElement, 'oops'); if (p < 3) { ink = []; p = -1; } } } }
   cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   size(); const ro = new ResizeObserver(() => size()); ro.observe(cv); raf = requestAnimationFrame(frame);
   return { destroy() { cancelAnimationFrame(raf); ro.disconnect(); } };
@@ -259,11 +286,11 @@ function flash(el, cls) { if (!el) return; el.classList.remove(cls); void el.off
 function celebrate() {
   const f = curFriend(); const o = document.createElement('div'); o.className = 'cele';
   o.innerHTML = `<div class="rings"><b></b><b></b><b></b></div><div class="hero-pop">${mascot(f.id, 190, 'cheer')}</div><div class="bigstars">${[0, 1, 2].map((n) => `<span class="on" style="animation-delay:${0.15 + n * 0.15}s">${ic('star', 56)}</span>`).join('')}</div>` + Array.from({ length: 22 }, (_, i) => `<i style="left:${(i * 37) % 100}%;--d:${(i % 6) * 0.1}s;--c:${COLS[i % 6]};--r:${(i * 53) % 360}deg"></i>`).join('');
-  document.body.appendChild(o); sfx.cheer(); setTimeout(() => speak(pick(['야호', '와', '짜잔']), f.id), 350); setTimeout(() => o.remove(), 1700);
+  document.body.appendChild(o); sfx.cheer(f.id); setTimeout(() => speak(pick(['야호', '와', '짜잔']), f.id), 1900); setTimeout(() => o.remove(), 3400);
 }
 function newFriend(f) {
   const o = document.createElement('div'); o.className = 'cele new'; o.innerHTML = `<div class="rings"><b></b><b></b><b></b></div><div class="ribbon">NEW</div><div class="hero-pop">${mascot(f.id, 200, 'cheer')}</div>` + Array.from({ length: 22 }, (_, i) => `<i style="left:${(i * 41) % 100}%;--d:${(i % 6) * 0.1}s;--c:${COLS[i % 6]};--r:${(i * 53) % 360}deg"></i>`).join('');
-  o.onclick = () => o.remove(); document.body.appendChild(o); sfx.cheer(); setTimeout(() => speak(f.name, f.id), 600); setTimeout(() => o.remove(), 2800);
+  o.onclick = () => o.remove(); document.body.appendChild(o); sfx.cheer(f.id); setTimeout(() => speak(f.name, f.id), 3000); setTimeout(() => o.remove(), 4200);
 }
 
 /* ---------- 글자 만들기 ---------- */
@@ -277,7 +304,7 @@ function syll() {
     <div class="panel"><div class="row-label">${sy.c} 로 시작하는 글자</div><div class="chips">${vs.map((v) => `<button class="chip g" data-act="say" data-t="${compose(sy.c, v)}">${compose(sy.c, v)}</button>`).join('')}</div></div>
   </main>`);
 }
-function popResult() { const r = document.getElementById('res'); if (r) { r.classList.remove('pop'); void r.offsetWidth; r.classList.add('pop'); } speak(compose(sy.c, sy.v)); sfx.tap(); }
+function popResult() { const r = document.getElementById('res'); if (r) { r.classList.remove('pop'); void r.offsetWidth; r.classList.add('pop'); } speak(compose(sy.c, sy.v)); sfx.pop(); }
 
 /* ---------- 단어 놀이 ---------- */
 let G = null;
@@ -312,8 +339,8 @@ function pickWord(btn) {
   if (btn.dataset.w === q[0]) {
     G.locked = true; G.ok++; btn.classList.add('right'); sfx.ok(); S.wordsOk++; save();
     burstAt(btn, 18, 120); flash(document.querySelector('.pic'), 'jump'); document.body.classList.add('glow'); setTimeout(() => document.body.classList.remove('glow'), 700);
-    setTimeout(() => speak(q[0]), 250);
-    setTimeout(() => { G.i++; G.locked = false; game(); }, 1300);
+    setTimeout(() => speak(q[0]), 1100);
+    setTimeout(() => { G.i++; G.locked = false; game(); }, 2800);
   } else { btn.classList.add('wrong'); sfx.no(); flash(document.querySelector('.pic'), 'oops'); document.body.classList.add('miss'); setTimeout(() => { document.body.classList.remove('miss'); btn.classList.remove('wrong'); }, 600); }
 }
 
@@ -321,7 +348,7 @@ function pickWord(btn) {
 const FCOL = ['#FFE3E8', '#FFE9C7', '#FFF6BF', '#E3F6FF', '#DDF7EF', '#EAE6FF', '#FFE0CF', '#DFF5C8'];
 function friends() {
   const next = FRIENDS.find((f) => S.stars < f.need);
-  shell(topbar(null, '내 친구들') + `<main class="friends">${FRIENDS.map((f, k) => { const on = S.stars >= f.need; return `<button class="fr ${on ? '' : 'lock'}" style="--bg:${(f.bg || FCOL[k % 8])}" data-act="${on ? 'say' : 'none'}" data-t="${esc(f.name)}"><div class="av">${mascot(f.id, 96, 'happy')}${on ? '' : `<i>${ic('lock', 22)}</i>`}</div><b>${on ? esc(f.name) : '?'}</b>${on ? '' : `<small>${ic('star', 14)} ${f.need}</small>`}</button>`; }).join('')}</main>
+  shell(topbar(null, '내 친구들') + `<main class="friends">${FRIENDS.map((f, k) => { const on = S.stars >= f.need; return `<button class="fr ${on ? '' : 'lock'}" style="--bg:${(f.bg || FCOL[k % 8])}" data-act="${on ? 'buddy' : 'none'}" data-id="${esc(f.id)}"><div class="av">${mascot(f.id, 96, 'happy')}${on ? '' : `<i>${ic('lock', 22)}</i>`}</div><b>${on ? esc(f.name) : '?'}</b>${on ? (curFriend().id === f.id ? `<em class="tag">${ic('check', 14)} 짝꿍</em>` : '<em class="tag off">누르면 짝꿍</em>') : `<small>${ic('star', 14)} ${f.need}</small>`}</button>`; }).join('')}</main>
     <p class="hint center">${next ? `별 ${next.need - S.stars}개를 더 모으면 새 친구를 만나요!` : '모든 친구를 만났어요!'}</p>`);
 }
 
@@ -351,16 +378,17 @@ function parent() {
 $app.addEventListener('click', async (e) => {
   const t = e.target.closest('[data-act]'); if (!t) return; const a = t.dataset.act;
   if (a === 'back') { const to = t.dataset.to || 'home'; stopTracer(); if (to.startsWith('picker')) { param = to.endsWith('vow') ? 'vow' : 'cons'; view = 'picker'; return render(); } view = to; if (to === 'home') param = null; return render(); }
-  if (a === 'nav') { sfx.tap(); stopTracer(); if (t.dataset.v === view) return; return go(t.dataset.v); }
-  if (a === 'ptab') { pickTab = t.dataset.k; sfx.tap(); return picker(); }
-  if (a === 'resume') { sfx.tap(); letterTab = 'write'; return go('letter', { k: t.dataset.k, i: +t.dataset.i }); }
-  if (a === 'go') { sfx.tap(); return go(t.dataset.v); }
-  if (a === 'picker') { sfx.tap(); return go('picker', t.dataset.k); }
-  if (a === 'letter') { sfx.tap(); letterTab = 'see'; return go('letter', { k: t.dataset.k, i: +t.dataset.i }); }
+  if (a === 'nav') { sfx.pop(); stopTracer(); if (t.dataset.v === view) return; return go(t.dataset.v); }
+  if (a === 'ptab') { pickTab = t.dataset.k; sfx.pop(); return picker(); }
+  if (a === 'resume') { sfx.pop(); letterTab = 'write'; return go('letter', { k: t.dataset.k, i: +t.dataset.i }); }
+  if (a === 'go') { sfx.pop(); return go(t.dataset.v); }
+  if (a === 'picker') { sfx.pop(); return go('picker', t.dataset.k); }
+  if (a === 'letter') { sfx.pop(); letterTab = 'see'; return go('letter', { k: t.dataset.k, i: +t.dataset.i }); }
   if (a === 'tab') { letterTab = t.dataset.t; return letter(); }
   if (a === 'step') { param = { k: param.k, i: param.i + +t.dataset.d }; return letter(); }
   if (a === 'replay') { const s = document.getElementById('stage'); const { k, i } = param; s.innerHTML = seeHtml((k === 'cons' ? CONS : VOWS)[i]); return; }
-  if (a === 'say') { speak(t.dataset.t); sfx.tap(); const m = t.querySelector('svg.mascot') || t.closest('.fr')?.querySelector('svg.mascot'); if (m) flash(m, 'jump'); return; }
+  if (a === 'buddy') { S.buddy = t.dataset.id; save(); sfx.ok(t.dataset.id); const nm = (FRIENDS.find((f) => f.id === t.dataset.id) || {}).name; setTimeout(() => speak(nm, t.dataset.id), 900); friends(); const nt = document.querySelector('.fr:not(.lock) svg.mascot'); const el = [...document.querySelectorAll('.fr')].find((x) => x.dataset.id === t.dataset.id); if (el) { flash(el.querySelector('svg.mascot'), 'jump'); burstAt(el, 12, 90); } return; }
+  if (a === 'say') { speak(t.dataset.t); sfx.pop(); const m = t.querySelector('svg.mascot') || t.closest('.fr')?.querySelector('svg.mascot'); if (m) flash(m, 'jump'); return; }
   if (a === 'pc') { sy.c = t.dataset.c; syll(); return popResult(); }
   if (a === 'pv') { sy.v = t.dataset.c; syll(); return popResult(); }
   if (a === 'game') return startGame(+t.dataset.tier);

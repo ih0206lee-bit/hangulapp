@@ -143,3 +143,4 @@ body.glow::after{background:radial-gradient(circle,transparent 45%,rgba(53,208,1
 .tile:active,.card:active{filter:brightness(1.05)}
 .stage.glowc canvas{outline:none}
 .mascot.jump{animation:jump .55s cubic-bezier(.3,1.6,.5,1)}
+.tag{display:inline-flex;align-items:center;gap:4px;font-style:normal;font-size:13px;background:var(--pri);color:#fff;border-radius:999px;padding:3px 10px}.tag.off{background:rgba(255,255,255,.7);color:var(--sub)}
