@@ -1,7 +1,7 @@
 'use strict';
 /* 한글 친구 — 유아용 한글 익히기. 서버 없이 이 기기에만 저장합니다. */
 const KEY = 'hangulapp.v1';
-const APP_VERSION = 'v3'; // sw.js의 VERSION과 같게 유지
+const APP_VERSION = 'v4'; // sw.js의 VERSION과 같게 유지
 const CFG = window.APP_CONFIG || {};
 const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 const plugin = (n) => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n]) || null;
@@ -321,7 +321,7 @@ function pickWord(btn) {
 const FCOL = ['#FFE3E8', '#FFE9C7', '#FFF6BF', '#E3F6FF', '#DDF7EF', '#EAE6FF', '#FFE0CF', '#DFF5C8'];
 function friends() {
   const next = FRIENDS.find((f) => S.stars < f.need);
-  shell(topbar(null, '내 친구들') + `<main class="friends">${FRIENDS.map((f, k) => { const on = S.stars >= f.need; return `<button class="fr ${on ? '' : 'lock'}" style="--bg:${FCOL[k % 8]}" data-act="${on ? 'say' : 'none'}" data-t="${esc(f.name)}"><div class="av">${mascot(f.id, 96, 'happy')}${on ? '' : `<i>${ic('lock', 22)}</i>`}</div><b>${on ? esc(f.name) : '?'}</b>${on ? '' : `<small>${ic('star', 14)} ${f.need}</small>`}</button>`; }).join('')}</main>
+  shell(topbar(null, '내 친구들') + `<main class="friends">${FRIENDS.map((f, k) => { const on = S.stars >= f.need; return `<button class="fr ${on ? '' : 'lock'}" style="--bg:${(f.bg || FCOL[k % 8])}" data-act="${on ? 'say' : 'none'}" data-t="${esc(f.name)}"><div class="av">${mascot(f.id, 96, 'happy')}${on ? '' : `<i>${ic('lock', 22)}</i>`}</div><b>${on ? esc(f.name) : '?'}</b>${on ? '' : `<small>${ic('star', 14)} ${f.need}</small>`}</button>`; }).join('')}</main>
     <p class="hint center">${next ? `별 ${next.need - S.stars}개를 더 모으면 새 친구를 만나요!` : '모든 친구를 만났어요!'}</p>`);
 }
 
@@ -371,5 +371,42 @@ $app.addEventListener('click', async (e) => {
 $app.addEventListener('change', (e) => { if (e.target.id === 'snd') { S.sound = e.target.checked; save(); } if (e.target.id === 'rate') { S.rate = +e.target.value; save(); } });
 function toast(m) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = m; document.body.appendChild(d); setTimeout(() => d.remove(), 1600); }
 
+/* ---------- 내용 업데이트(앱 업데이트 없이 글자·단어·친구를 바꿈) ---------- */
+// 내용은 hangulapp-data 저장소의 content.json 에서 받아옵니다. 못 받으면 마지막으로 저장한 것, 그것도 없으면 앱에 들어 있는 기본(data.js)을 씁니다.
+const CONTENT_URL = CFG.contentUrl || 'https://ih0206lee-bit.github.io/hangulapp-data/content.json';
+const CKEY = 'hangulapp.content';
+const okPt = (p) => Array.isArray(p) && p.length === 2 && p.every((n) => typeof n === 'number' && n >= 0 && n <= 100);
+const okStrokes = (s) => Array.isArray(s) && s.length > 0 && s.length <= 8 && s.every((st) => Array.isArray(st) && st.length >= 2 && st.length <= 80 && st.every(okPt));
+const str = (v, n = 20) => typeof v === 'string' && v.length > 0 && v.length <= n;
+const color = (v) => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v);
+function cleanContent(c) {
+  if (!c || c.schema !== 1) return null;
+  const cons = (c.consonants || []).filter((x) => str(x.c, 1) && CHO.includes(x.c) && str(x.name, 6) && str(x.word, 10) && str(x.emoji, 8) && okStrokes(x.strokes)).map((x) => ({ c: x.c, name: x.name, ex: [x.word, x.emoji], strokes: x.strokes }));
+  const vows = (c.vowels || []).filter((x) => str(x.c, 1) && JUNG.includes(x.c) && str(x.say, 6) && str(x.word, 10) && str(x.emoji, 8) && okStrokes(x.strokes)).map((x) => ({ c: x.c, name: x.say, say: x.say, ex: [x.word, x.emoji], strokes: x.strokes }));
+  const words = (c.words || []).filter((x) => str(x.w, 10) && str(x.emoji, 8) && (x.tier === 1 || x.tier === 2)).map((x) => [x.w, x.emoji, x.tier]);
+  const friends = (c.friends || []).filter((x) => /^[a-z]{2,12}$/.test(x.id || '') && str(x.name, 8) && Number.isFinite(x.need) && x.need >= 0).map((x) => ({ id: x.id, name: x.name, need: x.need, face: color(x.face) ? x.face : null, bg: color(x.bg) ? x.bg : null, voice: x.voice >= 0.5 && x.voice <= 2 ? x.voice : null }));
+  if (cons.length < 5 || vows.length < 5 || words.length < 10 || friends.length < 1 || friends[0].need !== 0) return null;
+  return { cons, vows, words, friends };
+}
+function applyContent(c) {
+  const d = cleanContent(c); if (!d) return false;
+  CONS.splice(0, CONS.length, ...d.cons); VOWS.splice(0, VOWS.length, ...d.vows); WORDS.splice(0, WORDS.length, ...d.words); FRIENDS.splice(0, FRIENDS.length, ...d.friends);
+  for (const f of d.friends) { if (f.face) FACE[f.id] = f.face; if (f.voice) VOICE[f.id] = f.voice; }
+  if (!CONS.some((x) => x.c === sy.c)) sy.c = CONS[0].c; if (!VOWS.some((x) => x.c === sy.v)) sy.v = VOWS[0].c;
+  return true;
+}
+async function loadContent() {
+  try { const cached = JSON.parse(localStorage.getItem(CKEY) || 'null'); if (cached) applyContent(cached); } catch (e) { /* ignore */ }
+  try {
+    const r = await fetch(CONTENT_URL, { cache: 'no-cache' }); if (!r.ok) return;
+    const c = await r.json(), key = JSON.stringify(c);
+    let cur = ''; try { cur = localStorage.getItem(CKEY) || ''; } catch (e) { /* ignore */ }
+    if (cur === key || !applyContent(c)) return;
+    try { localStorage.setItem(CKEY, key); } catch (e) { /* ignore */ }
+    if (view === 'home' || view === 'picker' || view === 'syll' || view === 'words' || view === 'friends') render();
+  } catch (e) { /* 오프라인이면 기존 내용을 그대로 씁니다 */ }
+}
+
 render();
+loadContent();
 if ('serviceWorker' in navigator && !NATIVE) { navigator.serviceWorker.register('sw.js').catch(() => {}); }
