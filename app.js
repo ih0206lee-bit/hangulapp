@@ -20,10 +20,10 @@ let koVoice = null;
 const pickVoice = () => { const vs = window.speechSynthesis ? speechSynthesis.getVoices() : []; koVoice = vs.find((v) => /^ko/i.test(v.lang)) || null; };
 if (window.speechSynthesis) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
 // 친구마다 목소리 높이가 달라요(곰은 굵게, 병아리는 높고 귀엽게)
-const VOICE = { bunny: 1.85, bear: 1.1, chick: 2, cat: 1.75, dog: 1.35, panda: 1.25, fox: 1.6, frog: 1.45 };
+const VOICE = { bunny: 1.4, bear: 0.8, chick: 1.5, cat: 1.35, dog: 1.1, panda: 1.0, fox: 1.3, frog: 1.2 };
 async function speak(text, who) {
   if (!S.sound || !text) return;
-  const pitch = VOICE[who || curFriend().id] || 1.6, rate = Math.min(1, S.rate + 0.08);
+  const pitch = Math.min(1.5, VOICE[who || curFriend().id] || 1.3), rate = Math.min(1, S.rate + 0.08);
   const tts = NATIVE ? plugin('TextToSpeech') : null;
   if (tts) { try { await tts.stop(); await tts.speak({ text, lang: 'ko-KR', rate, pitch, volume: 1 }); } catch (e) { /* ignore */ } return; }
   if (!window.speechSynthesis) return;
@@ -80,6 +80,7 @@ const sfx = {
   cheer: (who) => play(() => { const e = cry(who || buddy(), 1.12, 0); const e2 = cry(who || buddy(), 1.25, e); fanfare(e2 * 0.75); }),
   stroke: (who) => play(() => { cry(who || buddy(), 1.25, 0); note(988, 988, 0.1, 0.4, { type: 'sine', v: 0.1 }); }),
   oops: (who) => play(() => { cry(who || buddy(), 0.75, 0); }),
+  pick: (who) => play(() => { cry(who || buddy(), 1, 0); }),
   pop: () => play(() => note(700, 420, 0, 0.1, { type: 'sine', v: 0.1 })),
 };
 
@@ -389,7 +390,7 @@ $app.addEventListener('click', async (e) => {
   if (a === 'tab') { letterTab = t.dataset.t; return letter(); }
   if (a === 'step') { param = { k: param.k, i: param.i + +t.dataset.d }; return letter(); }
   if (a === 'replay') { const s = document.getElementById('stage'); const { k, i } = param; s.innerHTML = seeHtml((k === 'cons' ? CONS : VOWS)[i]); return; }
-  if (a === 'buddy') { S.buddy = t.dataset.id; save(); sfx.ok(t.dataset.id); const nm = (FRIENDS.find((f) => f.id === t.dataset.id) || {}).name; setTimeout(() => speak(nm, t.dataset.id), 900); friends(); const nt = document.querySelector('.fr:not(.lock) svg.mascot'); const el = [...document.querySelectorAll('.fr')].find((x) => x.dataset.id === t.dataset.id); if (el) { flash(el.querySelector('svg.mascot'), 'jump'); burstAt(el, 12, 90); } return; }
+  if (a === 'buddy') { S.buddy = t.dataset.id; save(); sfx.pick(t.dataset.id); const nm = (FRIENDS.find((f) => f.id === t.dataset.id) || {}).name; setTimeout(() => speak(nm, t.dataset.id), 800); friends(); const nt = document.querySelector('.fr:not(.lock) svg.mascot'); const el = [...document.querySelectorAll('.fr')].find((x) => x.dataset.id === t.dataset.id); if (el) { flash(el.querySelector('svg.mascot'), 'jump'); burstAt(el, 12, 90); } return; }
   if (a === 'say') { speak(t.dataset.t); sfx.pop(); const m = t.querySelector('svg.mascot') || t.closest('.fr')?.querySelector('svg.mascot'); if (m) flash(m, 'jump'); return; }
   if (a === 'pc') { sy.c = t.dataset.c; syll(); return popResult(); }
   if (a === 'pv') { sy.v = t.dataset.c; syll(); return popResult(); }
