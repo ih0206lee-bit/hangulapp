@@ -78,7 +78,7 @@ const sfx = {
   cheer: (who) => play(() => { const e = cry(who || buddy(), 1.3, 0); const e2 = cry(who || buddy(), 1.5, e); fanfare(e2 * 0.75); }),
   stroke: (who) => play(() => { cry(who || buddy(), 1.25, 0); note(1568, 1568, 0.1, 0.4, { type: 'sine', v: 0.12 }); }),
   oops: (who) => play(() => { cry(who || buddy(), 0.75, 0); }),
-  pop: () => play(() => note(900, 450, 0, 0.09, { type: 'sine', v: 0.16 })),
+  pop: () => play(() => note(700, 420, 0, 0.1, { type: 'sine', v: 0.1 })),
 };
 
 /* ---------- 캐릭터(직접 그린 SVG) ---------- */
@@ -247,7 +247,7 @@ function makeTracer(cv, strokes, onDone) {
     if (p >= cp.length - 2) finishStroke();
   }
   function finishStroke() {
-    si++; p = -1; ink = []; drawing = false; if (si < strokes.length) sfx.stroke(); burstAt(cv, 10, 90); flash(cv.parentElement, 'glowc');
+    si++; p = -1; ink = []; drawing = false; if (si < strokes.length) sfx.pop(); burstAt(cv, 10, 90); flash(cv.parentElement, 'glowc');
     if (si >= strokes.length) { onDone(); }
   }
   function down(e) {
@@ -257,7 +257,7 @@ function makeTracer(cv, strokes, onDone) {
     ink.push(b); move(b);
   }
   function mv(e) { if (!drawing) return; e.preventDefault(); const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; for (const ev of (evs.length ? evs : [e])) { const b = toBox(ev); ink.push(b); move(b); if (si >= strokes.length) break; } }
-  function up() { if (!drawing) return; drawing = false; if (si < strokes.length && p < cps[si].length - 2) { if (p < 0 || ink.length > 4) { shake = 14; sfx.oops(); flash(cv.parentElement, 'oops'); if (p < 3) { ink = []; p = -1; } } } }
+  function up() { if (!drawing) return; drawing = false; if (si < strokes.length && p < cps[si].length - 2) { if (p < 0 || ink.length > 4) { shake = 14; flash(cv.parentElement, 'oops'); if (p < 3) { ink = []; p = -1; } } } }
   cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   size(); const ro = new ResizeObserver(() => size()); ro.observe(cv); raf = requestAnimationFrame(frame);
   return { destroy() { cancelAnimationFrame(raf); ro.disconnect(); } };
