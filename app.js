@@ -1,7 +1,7 @@
 'use strict';
 /* 한글 친구 — 유아용 한글 익히기. 서버 없이 이 기기에만 저장합니다. */
 const KEY = 'hangulapp.v1';
-const APP_VERSION = 'v6'; // sw.js의 VERSION과 같게 유지
+const APP_VERSION = 'v7'; // sw.js의 VERSION과 같게 유지
 const CFG = window.APP_CONFIG || {};
 const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 const plugin = (n) => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n]) || null;
@@ -17,13 +17,18 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 
 /* ---------- 소리(TTS) ---------- */
 let koVoice = null;
-const pickVoice = () => { const vs = window.speechSynthesis ? speechSynthesis.getVoices() : []; koVoice = vs.find((v) => /^ko/i.test(v.lang)) || null; };
+const pickVoice = () => {
+  const vs = (window.speechSynthesis ? speechSynthesis.getVoices() : []).filter((v) => /^ko/i.test(v.lang));
+  // 자연스러운 음성 우선: 신경망/온라인/구글/여성 한국어 음성 이름이 있으면 먼저 고름
+  const score = (v) => (/neural|online|natural/i.test(v.name) ? 4 : 0) + (/google/i.test(v.name) ? 3 : 0) + (/sunhi|yuna|heami|seoyeon|female|여/i.test(v.name) ? 2 : 0) + (v.localService ? 0 : 1);
+  koVoice = vs.sort((x, y) => score(y) - score(x))[0] || null;
+};
 if (window.speechSynthesis) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
 // 친구마다 목소리 높이가 달라요(곰은 굵게, 병아리는 높고 귀엽게)
-const VOICE = { bunny: 1.4, bear: 0.8, chick: 1.5, cat: 1.35, dog: 1.1, panda: 1.0, fox: 1.3, frog: 1.2 };
+const VOICE = { bunny: 1.2, bear: 0.9, chick: 1.25, cat: 1.15, dog: 1.0, panda: 0.95, fox: 1.1, frog: 1.05 };
 async function speak(text, who) {
   if (!S.sound || !text) return;
-  const pitch = Math.min(1.5, VOICE[who || curFriend().id] || 1.3), rate = Math.min(1, S.rate + 0.08);
+  const pitch = Math.min(1.25, VOICE[who || curFriend().id] || 1.1), rate = S.rate;
   const tts = NATIVE ? plugin('TextToSpeech') : null;
   if (tts) { try { await tts.stop(); await tts.speak({ text, lang: 'ko-KR', rate, pitch, volume: 1 }); } catch (e) { /* ignore */ } return; }
   if (!window.speechSynthesis) return;
@@ -349,7 +354,7 @@ function flash(el, cls) { if (!el) return; el.classList.remove(cls); void el.off
 function celebrate() {
   const f = curFriend(); const o = document.createElement('div'); o.className = 'cele';
   o.innerHTML = `<div class="rings"><b></b><b></b><b></b></div><div class="hero-pop">${mascot(f.id, 190, 'cheer')}</div><div class="bigstars">${[0, 1, 2].map((n) => `<span class="on" style="animation-delay:${0.15 + n * 0.15}s">${ic('star', 56)}</span>`).join('')}</div>` + Array.from({ length: 22 }, (_, i) => `<i style="left:${(i * 37) % 100}%;--d:${(i % 6) * 0.1}s;--c:${COLS[i % 6]};--r:${(i * 53) % 360}deg"></i>`).join('');
-  document.body.appendChild(o); sfx.cheer(f.id); setTimeout(() => speak(pick(['야호', '와', '짜잔']), f.id), 1900); setTimeout(() => o.remove(), 3400);
+  document.body.appendChild(o); sfx.cheer(f.id); setTimeout(() => speak(pick(['잘했어요', '멋져요', '최고예요', '대단해요']), f.id), 1900); setTimeout(() => o.remove(), 3400);
 }
 function newFriend(f) {
   const o = document.createElement('div'); o.className = 'cele new'; o.innerHTML = `<div class="rings"><b></b><b></b><b></b></div><div class="ribbon">NEW</div><div class="hero-pop">${mascot(f.id, 200, 'cheer')}</div>` + Array.from({ length: 22 }, (_, i) => `<i style="left:${(i * 41) % 100}%;--d:${(i % 6) * 0.1}s;--c:${COLS[i % 6]};--r:${(i * 53) % 360}deg"></i>`).join('');
