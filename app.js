@@ -1,7 +1,7 @@
 'use strict';
 /* 한글 친구 — 유아용 한글 익히기. 서버 없이 이 기기에만 저장합니다. */
 const KEY = 'hangulapp.v1';
-const APP_VERSION = 'v29'; // sw.js의 VERSION과 같게 유지
+const APP_VERSION = 'v30'; // sw.js의 VERSION과 같게 유지
 const CFG = window.APP_CONFIG || {};
 const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 const plugin = (n) => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n]) || null;
@@ -11,7 +11,7 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 /* ---------- 저장 ---------- */
-const defaults = () => ({ stars: 0, traced: {}, wordsOk: 0, rate: 0.85, sound: true, seenFriends: 1, buddy: '', wrote: {} });
+const defaults = () => ({ stars: 0, traced: {}, wordsOk: 0, rate: 0.85, voice: '', sound: true, seenFriends: 1, buddy: '', wrote: {} });
 let S = (() => { try { return Object.assign(defaults(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return defaults(); } })();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ } };
 
@@ -21,7 +21,7 @@ const pickVoice = () => {
   const vs = (window.speechSynthesis ? speechSynthesis.getVoices() : []).filter((v) => /^ko/i.test(v.lang));
   // 자연스러운 음성 우선: 신경망/온라인/구글/여성 한국어 음성 이름이 있으면 먼저 고름
   const score = (v) => (/neural|online|natural/i.test(v.name) ? 4 : 0) + (/google/i.test(v.name) ? 3 : 0) + (/sunhi|yuna|heami|seoyeon|female|여/i.test(v.name) ? 2 : 0) + (v.localService ? 0 : 1);
-  koVoice = vs.sort((x, y) => score(y) - score(x))[0] || null;
+  koVoice = (S && S.voice && vs.find((v) => v.name === S.voice)) || vs.sort((x, y) => score(y) - score(x))[0] || null;
 };
 if (window.speechSynthesis) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
 // 친구마다 목소리 높이가 달라요(곰은 굵게, 병아리는 높고 귀엽게)
@@ -508,6 +508,7 @@ function gate() {
 function parent() {
   shell(topbar(backBtn(), '부모님 메뉴') + `<main class="parent">
     <section class="card"><div class="set"><label for="snd">소리 켜기</label><input id="snd" type="checkbox" ${S.sound ? 'checked' : ''}></div>
+      <div class="set"><label for="voice">목소리</label><select id="voice"><option value="">자동(추천)</option>${(window.speechSynthesis ? speechSynthesis.getVoices() : []).filter((v) => /^ko/i.test(v.lang)).map((v) => `<option value="${esc(v.name)}" ${S.voice === v.name ? 'selected' : ''}>${esc(v.name.replace(/^Microsoft |^Google /, ''))}${v.localService ? '' : ' ☁'}</option>`).join('')}</select></div>
       <div class="set"><label for="rate">말하는 속도</label><input id="rate" type="range" min="0.5" max="1.1" step="0.05" value="${S.rate}"></div>
       <button class="btn ghost" data-act="say" data-t="가나다라마바사">소리 들어 보기</button></section>
     <section class="card"><b>학습 기록</b><p>별 ${S.stars}개 · 따라 쓴 글자 ${Object.keys(S.traced).length}개 · 맞힌 단어 ${S.wordsOk}개</p><button class="btn danger" data-act="reset">기록 지우기</button></section>
@@ -540,7 +541,7 @@ $app.addEventListener('click', async (e) => {
   if (a === 'parent') { if (await gate()) go('parent'); return; }
   if (a === 'reset') { if (confirm('별과 기록이 모두 지워져요. 계속할까요?')) { S = defaults(); save(); toast('지웠어요'); go('home', null, false); } return; }
 });
-$app.addEventListener('change', (e) => { if (e.target.id === 'snd') { S.sound = e.target.checked; save(); } if (e.target.id === 'rate') { S.rate = +e.target.value; save(); } });
+$app.addEventListener('change', (e) => { if (e.target.id === 'snd') { S.sound = e.target.checked; save(); } if (e.target.id === 'rate') { S.rate = +e.target.value; save(); } if (e.target.id === 'voice') { S.voice = e.target.value; save(); pickVoice(); speak('안녕! 나는 한글 친구야', null, false); } });
 function toast(m) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = m; document.body.appendChild(d); setTimeout(() => d.remove(), 1600); }
 
 /* ---------- 내용 업데이트(앱 업데이트 없이 글자·단어·친구를 바꿈) ---------- */
