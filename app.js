@@ -1,7 +1,7 @@
 'use strict';
 /* 한글 친구 — 유아용 한글 익히기. 서버 없이 이 기기에만 저장합니다. */
 const KEY = 'hangulapp.v1';
-const APP_VERSION = 'v9'; // sw.js의 VERSION과 같게 유지
+const APP_VERSION = 'v10'; // sw.js의 VERSION과 같게 유지
 const CFG = window.APP_CONFIG || {};
 const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 const plugin = (n) => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n]) || null;
@@ -302,7 +302,7 @@ const fit = (strokes, [x, y, w, h]) => {
   return strokes.map((st) => st.map((p) => [+mx(p[0]).toFixed(1), +my(p[1]).toFixed(1)]));
 };
 const jamo = (c) => { const l = CONS.find((x) => x.c === c) || VOWS.find((x) => x.c === c); return l ? l.strokes : null; };
-const inBox = (c, b) => { const s = TWIN[c] ? null : jamo(c); if (TWIN[c]) { const g = jamo(TWIN[c]); if (!g) return null; const [x, y, w, h] = b; return [...fit(g, [x, y, w * 0.54, h]), ...fit(g, [x + w * 0.46, y, w * 0.54, h])]; } return s ? fit(s, b) : null; };
+const inBox = (c, b) => { const s = TWIN[c] ? null : jamo(c); if (TWIN[c]) { const g = jamo(TWIN[c]); if (!g) return null; const [x, y, w, h] = b; return [...fit(g, [x, y, w * 0.46, h]), ...fit(g, [x + w * 0.54, y, w * 0.46, h])]; } return s ? fit(s, b) : null; };
 const COMPOUND = { 'ㅐ': ['ㅏ', 'ㅣ'], 'ㅒ': ['ㅑ', 'ㅣ'], 'ㅔ': ['ㅓ', 'ㅣ'], 'ㅖ': ['ㅕ', 'ㅣ'] }, MIXED = { 'ㅘ': ['ㅗ', 'ㅏ'], 'ㅝ': ['ㅜ', 'ㅓ'] };
 function syllStrokes(ch) {
   const n = ch.charCodeAt(0) - 0xAC00; if (n < 0 || n > 11171) return null;
