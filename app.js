@@ -1,7 +1,7 @@
 'use strict';
 /* 한글 친구 — 유아용 한글 익히기. 서버 없이 이 기기에만 저장합니다. */
 const KEY = 'hangulapp.v1';
-const APP_VERSION = 'v25'; // sw.js의 VERSION과 같게 유지
+const APP_VERSION = 'v26'; // sw.js의 VERSION과 같게 유지
 const CFG = window.APP_CONFIG || {};
 const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 const plugin = (n) => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n]) || null;
@@ -85,9 +85,9 @@ function cry(kind, m = 1, at = 0) {
     case 'chick': { for (let k = 0; k < 4; k++) { note(900 * m, 1300 * m, at + k * 0.22 * s, 0.1 * s, { type: 'sine', v: 0.22 }); note(1300 * m, 950 * m, at + k * 0.22 * s + 0.1 * s, 0.1 * s, { type: 'sine', v: 0.22 }); } return at + 0.8 * s; }
     case 'cat': note(330 * m, 560 * m, at, 0.8 * s, { type: 'sawtooth', bp: [700, 1500], v: 0.34, vib: 7, glide: 0.45 }); note(560 * m, 300 * m, at + 0.8 * s, 0.35 * s, { type: 'sawtooth', bp: [1500, 600], v: 0.28 }); return at + 1.15 * s;
     case 'dog': { for (let k = 0; k < 2; k++) { note(330 * m, 170 * m, at + k * 0.3 * s, 0.22 * s, { type: 'sawtooth', lp: 1000, v: 0.34, att: 0.005 }); } return at + 0.55 * s; }
-    case 'panda': { for (let k = 0; k < 3; k++) note((520 - k * 60) * m, (330 - k * 40) * m, at + k * 0.22 * s, 0.26 * s, { type: 'sine', v: 0.4, att: 0.004 }); note(220 * m, 200 * m, at + 0.1, 0.7 * s, { type: 'triangle', v: 0.1, vib: 4 }); return at + 0.75 * s; }
+    case 'panda': { for (let k = 0; k < 3; k++) note((520 - k * 60) * m, (330 - k * 40) * m, at + k * 0.22 * s, 0.26 * s, { type: 'sine', v: 0.4, att: 0.004 }); note(220 * m, 200 * m, at + 0.1, 0.7 * s, { type: 'triangle', v: 0.1, vib: 4 }); return at + 0.68 * s; }
     case 'fox': { for (let k = 0; k < 2; k++) { note(520 * m, 1000 * m, at + k * 0.34 * s, 0.17 * s, { type: 'sawtooth', bp: [1000, 1700], v: 0.3, vib: 10 }); note(1000 * m, 560 * m, at + k * 0.34 * s + 0.17 * s, 0.14 * s, { type: 'sawtooth', bp: [1700, 900], v: 0.26 }); } return at + 0.7 * s; }
-    case 'frog': { for (let k = 0; k < 2; k++) note(110 * m, 190 * m, at + k * 0.38 * s, 0.34 * s, { type: 'square', lp: 700, trem: 28, v: 0.3, glide: 0.7 }); return at + 0.75 * s; }
+    case 'frog': { for (let k = 0; k < 2; k++) note(110 * m, 190 * m, at + k * 0.38 * s, 0.34 * s, { type: 'square', lp: 700, trem: 28, v: 0.3, glide: 0.7 }); return at + 0.68 * s; }
     default: { const f = 340 * (VOICE[kind] || 1.5) / 1.5; note(f * m, f * 1.6 * m, at, 0.35 * s, { type: 'triangle', vib: 9, v: 0.28 }); note(f * 1.6 * m, f * m, at + 0.35 * s, 0.35 * s, { type: 'triangle', vib: 9, v: 0.26 }); return at + 0.7 * s; }
   }
 }
@@ -105,9 +105,9 @@ const sfx = {
   ok: (who) => play(() => { const e = cry(who || buddy(), 1.12, 0); fanfare(e * 0.7); }),
   no: (who) => play(() => { const e = cry(who || buddy(), 0.72, 0); if (BUF.error) { sample('error', e, 1, 0.6); return; } note(420, 300, e, 0.3, { type: 'triangle', v: 0.2, vib: 10 }); note(330, 190, e + 0.3, 0.55, { type: 'triangle', v: 0.2, vib: 10 }); }),
   star: () => play(() => { if (BUF.star) { sample('star'); return; } [784, 988, 1175, 1568].forEach((f, k) => note(f, f, k * 0.09, 0.55, { type: 'sine', v: 0.14 })); }),
-  cheer: (who) => play(() => { if (BUF.victory) { const e = cry(who || buddy(), 1, 0), e2 = cry(who || buddy(), 1.05, e + 0.1); sample('victory', e2 * 0.55); return; } const e = cry(who || buddy(), 1.12, 0); const e2 = cry(who || buddy(), 1.25, e); fanfare(e2 * 0.75); }),
+  cheer: (who) => play(() => { if (BUF.victory) { const e = cry(who || buddy(), 1, 0), e2 = cry(who || buddy(), 1.05, e + 0.1); sample('victory', e2 * 0.55); return; } const e = cry(who || buddy(), 1.12, 0); const e2 = cry(who || buddy(), 1.25, e); fanfare(e2 * 0.68); }),
   stroke: (who) => play(() => { cry(who || buddy(), 1.25, 0); note(988, 988, 0.1, 0.4, { type: 'sine', v: 0.1 }); }),
-  oops: (who) => play(() => { cry(who || buddy(), 0.75, 0); }),
+  oops: (who) => play(() => { cry(who || buddy(), 0.68, 0); }),
   pick: (who) => play(() => { cry(who || buddy(), 1, 0); }),
   pop: () => play(() => { if (BUF.pop) { sample('pop', 0, 1, 0.5); return; } note(700, 420, 0, 0.1, { type: 'sine', v: 0.1 }); }),
 };
@@ -308,8 +308,8 @@ function makePainter(cv, ch, onDone, onState) {
   function regions() { // 글자의 각 칸을 가장 가까운 자음·모음·받침 조각에 배정(구역별로 따로 채점)
     reg = null; regN = []; let ps = null; try { ps = typeof syllPieces === 'function' ? syllPieces(ch) : null; } catch (e) { ps = null; }
     if (!ps || ps.length < 2) return;
-    const groups = {}; for (const p of ps) { const g = p.role[0]; (groups[g] = groups[g] || []).push(...p.strokes); }
-    const names = Object.keys(groups), segs = names.map((g) => { const a = []; for (const st of groups[g]) for (let i = 1; i < st.length; i++) a.push([st[i - 1][0], st[i - 1][1], st[i][0], st[i][1]]); return a; });
+    const strokes = [], gname = []; for (const p of ps) for (const st of p.strokes) { strokes.push(st); gname.push(p.role[0]); } // 획 하나하나가 구역
+    const names = gname, segs = strokes.map((st) => { const a = []; for (let i = 1; i < st.length; i++) a.push([st[i - 1][0], st[i - 1][1], st[i][0], st[i][1]]); if (st.length === 1) a.push([st[0][0], st[0][1], st[0][0], st[0][1]]); return a; });
     const dist = (px, py, [x0, y0, x1, y1]) => { const dx = x1 - x0, dy = y1 - y0, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / l)) : 0; return Math.hypot(px - (x0 + dx * t), py - (y0 + dy * t)); };
     regNames = names; reg = new Int8Array(G * G).fill(-1); regN = names.map(() => 0);
     for (let i = 0; i < G * G; i++) { if (!ink[i]) continue; const x = i % G + 0.5, y = ((i / G) | 0) + 0.5; let best = 0, bd = 1e9; segs.forEach((sg, k) => { let m = 1e9; for (const q of sg) { const d = dist(x, y, q); if (d < m) m = d; } if (m < bd) { bd = m; best = k; } }); reg[i] = best; regN[best]++; }
@@ -333,8 +333,8 @@ function makePainter(cv, ch, onDone, onState) {
   function coverage() {
     const d = px2.getImageData(0, 0, G, G).data; let c = 0; for (let i = 0; i < G * G; i++) if (ink[i] && d[i * 4 + 3] > 100) c++;
     const R = reg || comp, N = reg ? regN : compN, hit = new Array(N.length).fill(0); for (let i = 0; i < G * G; i++) if (ink[i] && d[i * 4 + 3] > 100) hit[R[i]]++;
-    if (onState && reg) onState(regNames.map((g, k) => ({ g, ok: !(regN[k] >= 25 && hit[k] < regN[k] * 0.6), p: regN[k] ? hit[k] / regN[k] : 1 })));
-    let bad = 0; N.forEach((n, k) => { if (n >= 25 && hit[k] < n * 0.6) bad++; }); // 자음·모음·받침(또는 떨어진 덩어리)마다 60% 이상 칠해야 함
+    if (onState && reg) { const agg = {}; regNames.forEach((g, k) => { if (regN[k] < 25) return; const p = hit[k] / regN[k], o = agg[g] || (agg[g] = { g, ok: true, p: 1 }); if (p < 0.68) o.ok = false; if (p < o.p) o.p = p; }); onState(['C', 'V', 'F'].filter((g) => agg[g]).map((g) => agg[g])); }
+    let bad = 0; N.forEach((n, k) => { if (n >= 25 && hit[k] < n * 0.68) bad++; }); // 자음·모음·받침(또는 떨어진 덩어리)마다 60% 이상 칠해야 함
     return { cov: inkN ? c / inkN : 0, bad };
   }
   function check(final) { const r = coverage(); cv.dataset.cov = r.cov.toFixed(2); if (!done && r.cov >= 0.77 && r.bad === 0) { done = true; cv.dataset.done = '1'; burstAt(cv, 18, 120); onDone(); return r; } if (final && r.cov - lastCov > 0.04) { sfx.pop(); } if (final) lastCov = r.cov; return r; }

@@ -46,8 +46,9 @@ const sibling = path.join(root, '..', 'hangulapp-data', 'content.json');
     if (!w.w || !w.emoji) { E(`단어 정보 부족: ${JSON.stringify(w)}`); continue; }
     const tier = [...w.w].some((ch) => (ch.charCodeAt(0) - 0xAC00) % 28) ? 2 : 1;
     if (w.tier !== tier) { if (fix) { w.tier = tier; console.log(`  ✓ ${w.w}: tier ${tier} 로 고침`); } else E(`${w.w}: tier 가 ${w.tier} 인데 ${tier}(받침 ${tier === 2 ? '있음' : '없음'})이어야 함`); }
-    const problems = [];
-    for (const ch of w.w) { if (!/[가-힣]/.test(ch)) { problems.push(`'${ch}' 한글 아님`); continue; } if (!A.syllPieces(ch)) problems.push(`${ch}: 아직 쓰기를 지원하지 않는 글자(ㅚㅟㅢ·겹받침 등)`); else { const is = A.syllIssues(ch); if (is.length) problems.push(`${ch}: ${is.join(', ')}`); } }
+    const weak = [...w.w].filter((ch) => /[가-힣]/.test(ch) && !A.syllPieces(ch));
+    if (weak.length) W(`${w.w}: ${weak.join('')} 은(는) 자음·모음 구분 채점을 못 해서 '덩어리 채점'만 합니다(ㅚㅟㅢ·겹받침). 가능하면 다른 단어를 쓰세요`);
+    const problems = [...w.w].filter((ch) => !/[가-힣]/.test(ch)).map((ch) => `'${ch}' 한글 아님`);
     if (problems.length) { noWrite++; W(`${w.w}: 쓰기 목록에서 빠짐 — ${problems.join(' / ')}`); }
   }
   console.log(`  단어 ${words.length}개 중 쓰기 가능 ${words.length - noWrite}개`);
