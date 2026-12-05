@@ -1,7 +1,7 @@
 'use strict';
 /* 한글 친구 — 유아용 한글 익히기. 서버 없이 이 기기에만 저장합니다. */
 const KEY = 'hangulapp.v1';
-const APP_VERSION = 'v35'; // sw.js의 VERSION과 같게 유지
+const APP_VERSION = 'v36'; // sw.js의 VERSION과 같게 유지
 const CFG = window.APP_CONFIG || {};
 const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 const plugin = (n) => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n]) || null;
@@ -224,7 +224,7 @@ function picker() {
 let tracer = null, letterTab = 'see';
 function letter() {
   const { k, i } = param, L = k === 'cons' ? CONS : VOWS, l = L[i];
-  const say = k === 'cons' ? l.name : l.say;
+  const say = l.say || l.name;
   shell(topbar(backBtn('picker-' + k), k === 'cons' ? '자음' : '모음') + `
     <div class="seg" role="tablist"><button class="${letterTab === 'see' ? 'on' : ''}" data-act="tab" data-t="see">${ic('eye', 20)} 보기</button><button class="${letterTab === 'write' ? 'on' : ''}" data-act="tab" data-t="write">${ic('pencil', 20)} 써 보기</button></div>
     <main class="letter">
@@ -254,7 +254,7 @@ function startTracer(l) {
   const cv = document.getElementById('cv'); if (!cv) return;
   tracer = makeTracer(cv, l.strokes, () => {
     S.traced[l.c] = (S.traced[l.c] || 0) + 1; addStars(1); save();
-    celebrate(); setTimeout(() => speak(l.name || l.say, null, true), 500); // 다 쓰면 이름을 다시 불러 줌
+    celebrate(); setTimeout(() => speak(l.say || l.name, null, true), 500); // 다 쓰면 이름을 다시 불러 줌
     const next = document.querySelector('.circle[data-d="1"]');
     setTimeout(() => { if (next && !next.disabled) next.classList.add('pulse'); }, 600);
   });
@@ -453,7 +453,7 @@ const finals = () => CONS.map((x) => x.c).filter((c) => FIN.indexOf(c) > 0);
 function syll() {
   const cs = CONS.map((x) => x.c), vs = VOWS.map((x) => x.c), ch = compose(sy.c, sy.v, sy.f), fs = finals();
   if (sy.f && !fs.includes(sy.f)) sy.f = '';
-  const nm = (c) => (CONS.find((x) => x.c === c) || {}).name || c;
+  const nm = (c) => (() => { const x = CONS.find((y) => y.c === c) || {}; return x.say || x.name || c; })();
   shell(topbar(null, '글자 만들기') + `<main class="syll">
     <div class="eq"><button class="slot s1" data-act="say" data-slow="1" data-t="${esc(nm(sy.c))}" aria-label="자음 소리">${sy.c}</button><span class="op">+</span><button class="slot s2" data-act="say" data-slow="1" data-t="${esc((VOWS.find((x) => x.c === sy.v) || {}).say || sy.v)}" aria-label="모음 소리">${sy.v}</button><span class="op">+</span>${sy.f ? `<button class="slot s3" data-act="say" data-slow="1" data-t="${esc(nm(sy.f))}" aria-label="받침 소리">${sy.f}</button>` : '<span class="slot s3 empty" aria-label="받침 없음">받침</span>'}<span class="op">=</span><button class="slot res" id="res" data-act="say" data-t="${ch}">${ch}</button></div>
     <div class="panel"><div class="row-label">자음</div><div class="chips">${cs.map((c) => `<button class="chip ${c === sy.c ? 'on' : ''}" data-act="pc" data-c="${c}">${c}</button>`).join('')}</div>
@@ -469,7 +469,7 @@ function popResult() { const r = document.getElementById('res'); if (r) { r.clas
 let AU = null;
 function auditList() {
   const L = [];
-  CONS.forEach((c) => L.push([c.c, c.name])); VOWS.forEach((v) => L.push([v.c, v.say]));
+  CONS.forEach((c) => L.push([c.c, c.say || c.name])); VOWS.forEach((v) => L.push([v.c, v.say]));
   for (const c of CHO) for (const v of JUNG) { const ch = compose(c, v, ''); L.push([ch, ch]); }
   return L;
 }

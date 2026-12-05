@@ -15,7 +15,7 @@ const VOICES = [
 ];
 const a = load();
 const T = new Set();
-for (const c of a.CONS) { T.add(c.name); T.add(c.ex[0]); }
+for (const c of a.CONS) { T.add(c.say || c.name); T.add(c.ex[0]); }
 for (const v of a.VOWS) { T.add(v.say); T.add(v.ex[0]); }
 for (const w of a.WORDS) T.add(w[0]);
 for (const f of a.FRIENDS) T.add(f.name);
