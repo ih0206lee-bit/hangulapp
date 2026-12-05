@@ -1,7 +1,7 @@
 'use strict';
 /* 한글 친구 — 유아용 한글 익히기. 서버 없이 이 기기에만 저장합니다. */
 const KEY = 'hangulapp.v1';
-const APP_VERSION = 'v10'; // sw.js의 VERSION과 같게 유지
+const APP_VERSION = 'v11'; // sw.js의 VERSION과 같게 유지
 const CFG = window.APP_CONFIG || {};
 const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 const plugin = (n) => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n]) || null;
@@ -26,9 +26,12 @@ const pickVoice = () => {
 if (window.speechSynthesis) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
 // 친구마다 목소리 높이가 달라요(곰은 굵게, 병아리는 높고 귀엽게)
 const VOICE = { bunny: 1.2, bear: 0.9, chick: 1.25, cat: 1.15, dog: 1.0, panda: 0.95, fox: 1.1, frog: 1.05 };
-async function speak(text, who) {
+// 글자 이름은 천천히 또박또박: 속도를 늦추고 '기역'을 '기, 역'처럼 끊어 읽어요
+const slowText = (s) => (/^[가-힣]{2}$/.test(s) ? s[0] + ', ' + s[1] : s);
+async function speak(text, who, slow) {
+  if (slow) text = slowText(text);
   if (!S.sound || !text) return;
-  const pitch = Math.min(1.25, VOICE[who || curFriend().id] || 1.1), rate = S.rate;
+  const pitch = Math.min(1.25, VOICE[who || curFriend().id] || 1.1), rate = slow ? Math.max(0.4, S.rate * 0.62) : S.rate;
   const tts = NATIVE ? plugin('TextToSpeech') : null;
   if (tts) { try { await tts.stop(); await tts.speak({ text, lang: 'ko-KR', rate, pitch, volume: 1 }); } catch (e) { /* ignore */ } return; }
   if (!window.speechSynthesis) return;
@@ -206,12 +209,12 @@ function letter() {
     <main class="letter">
       <div class="stage" id="stage">${letterTab === 'see' ? seeHtml(l) : '<canvas id="cv" aria-label="따라 쓰기 칸"></canvas>'}</div>
       <div class="ctrl"><button class="circle" data-act="step" data-d="-1" ${i === 0 ? 'disabled' : ''} aria-label="이전 글자">${ic('back', 26)}</button>
-        <button class="speak" data-act="say" data-t="${esc(say)}">${ic('speaker', 26)}<span>${esc(l.c)} <em>${esc(k === 'cons' ? l.name : l.say)}</em></span></button>
+        <button class="speak" data-act="say" data-slow="1" data-t="${esc(say)}">${ic('speaker', 26)}<span>${esc(l.c)} <em>${esc(k === 'cons' ? l.name : l.say)}</em></span></button>
         <button class="circle" data-act="step" data-d="1" ${i === L.length - 1 ? 'disabled' : ''} aria-label="다음 글자">${ic('next', 26)}</button></div>
       <button class="wordchip" data-act="say" data-t="${esc(l.ex[0])}"><span class="em">${l.ex[1]}</span><b>${esc(l.ex[0])}</b>${ic('speaker', 20)}</button>
     </main>`, false);
   if (letterTab === 'write') startTracer(l);
-  else { stopTracer(); setTimeout(() => speak(say), 250); }
+  else { stopTracer(); setTimeout(() => speak(say, null, true), 250); }
 }
 function seeHtml(l) {
   let d = 0;
@@ -385,7 +388,7 @@ let sy = { c: 'ㄱ', v: 'ㅏ' };
 function syll() {
   const cs = CONS.map((x) => x.c), vs = VOWS.map((x) => x.c), ch = compose(sy.c, sy.v);
   shell(topbar(null, '글자 만들기') + `<main class="syll">
-    <div class="eq"><div class="slot s1">${sy.c}</div><span class="op">+</span><div class="slot s2">${sy.v}</div><span class="op">=</span><button class="slot res" id="res" data-act="say" data-t="${ch}">${ch}</button></div>
+    <div class="eq"><button class="slot s1" data-act="say" data-slow="1" data-t="${esc((CONS.find((x) => x.c === sy.c) || {}).name || sy.c)}" aria-label="자음 소리">${sy.c}</button><span class="op">+</span><button class="slot s2" data-act="say" data-slow="1" data-t="${esc((VOWS.find((x) => x.c === sy.v) || {}).say || sy.v)}" aria-label="모음 소리">${sy.v}</button><span class="op">=</span><button class="slot res" id="res" data-act="say" data-t="${ch}">${ch}</button></div>
     <div class="panel"><div class="row-label">자음</div><div class="chips">${cs.map((c) => `<button class="chip ${c === sy.c ? 'on' : ''}" data-act="pc" data-c="${c}">${c}</button>`).join('')}</div>
     <div class="row-label">모음</div><div class="chips">${vs.map((v) => `<button class="chip v ${v === sy.v ? 'on' : ''}" data-act="pv" data-c="${v}">${v}</button>`).join('')}</div></div>
     <div class="panel"><div class="row-label">${sy.c} 로 시작하는 글자</div><div class="chips">${vs.map((v) => `<button class="chip g" data-act="say" data-t="${compose(sy.c, v)}">${compose(sy.c, v)}</button>`).join('')}</div></div>
@@ -478,7 +481,7 @@ $app.addEventListener('click', async (e) => {
   if (a === 'buddy') { S.buddy = t.dataset.id; save(); sfx.pick(t.dataset.id); const nm = (FRIENDS.find((f) => f.id === t.dataset.id) || {}).name; setTimeout(() => speak(nm, t.dataset.id), 800); friends(); const nt = document.querySelector('.fr:not(.lock) svg.mascot'); const el = [...document.querySelectorAll('.fr')].find((x) => x.dataset.id === t.dataset.id); if (el) { flash(el.querySelector('svg.mascot'), 'jump'); burstAt(el, 12, 90); } return; }
   if (a === 'wf') { wfilter = +t.dataset.k; sfx.pop(); return wlist(); }
   if (a === 'wword') { sfx.pop(); W = { w: WORDS[+t.dataset.i], i: 0 }; return go('wwrite'); }
-  if (a === 'say') { speak(t.dataset.t); sfx.pop(); const m = t.querySelector('svg.mascot') || t.closest('.fr')?.querySelector('svg.mascot'); if (m) flash(m, 'jump'); return; }
+  if (a === 'say') { speak(t.dataset.t, null, !!t.dataset.slow); sfx.pop(); const m = t.querySelector('svg.mascot') || t.closest('.fr')?.querySelector('svg.mascot'); if (m) flash(m, 'jump'); return; }
   if (a === 'pc') { sy.c = t.dataset.c; syll(); return popResult(); }
   if (a === 'pv') { sy.v = t.dataset.c; syll(); return popResult(); }
   if (a === 'game') return startGame(+t.dataset.tier);
