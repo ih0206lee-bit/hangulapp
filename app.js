@@ -1,7 +1,7 @@
 'use strict';
 /* 한글 친구 — 유아용 한글 익히기. 서버 없이 이 기기에만 저장합니다. */
 const KEY = 'hangulapp.v1';
-const APP_VERSION = 'v30'; // sw.js의 VERSION과 같게 유지
+const APP_VERSION = 'v31'; // sw.js의 VERSION과 같게 유지
 const CFG = window.APP_CONFIG || {};
 const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 const plugin = (n) => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n]) || null;
@@ -171,7 +171,7 @@ const topbar = (left, title) => `<header class="top">${left || '<span class="spa
 const NAV = [['home', 'home', '홈'], ['picker', 'letters', '글자'], ['syll', 'build', '만들기'], ['words', 'play', '놀이'], ['friends', 'heart', '친구']];
 const navBar = () => `<nav class="nav-bar" aria-label="메뉴">${NAV.map(([v, i, l]) => `<button class="nv ${view === v || (v === 'words' && view === 'wlist') ? 'on' : ''}" data-act="nav" data-v="${v}">${ic(i, 26)}<span>${l}</span></button>`).join('')}</nav>`;
 function shell(html, nav = true) { $app.innerHTML = `<div class="screen ${nav ? 'has-nav' : ''}">${html}</div>${nav ? navBar() : ''}`; }
-function render() { ({ home, picker, letter, syll, words, game, friends, parent, wlist, wwrite }[view] || home)(); }
+function render() { ({ home, picker, letter, syll, words, game, friends, parent, wlist, wwrite, audit }[view] || home)(); }
 const nextLetter = () => { for (const [k, L] of [['cons', CONS], ['vow', VOWS]]) { const i = L.findIndex((x) => !S.traced[x.c]); if (i >= 0) return { k, i, l: L[i] }; } return { k: 'cons', i: 0, l: CONS[0] }; };
 
 /* ---------- 홈 ---------- */
@@ -445,6 +445,27 @@ function syll() {
 }
 function popResult() { const r = document.getElementById('res'); if (r) { r.classList.remove('pop'); void r.offsetWidth; r.classList.add('pop'); } speak(compose(sy.c, sy.v, sy.f)); sfx.pop(); }
 
+
+/* ---------- 소리 점검: 글자를 차례로 읽어 주고, 이상한 소리가 나면 표시해 목록으로 모아요 ---------- */
+let AU = null;
+function auditList() {
+  const L = [];
+  CONS.forEach((c) => L.push([c.c, c.name])); VOWS.forEach((v) => L.push([v.c, v.say]));
+  for (const c of CHO) for (const v of JUNG) { const ch = compose(c, v, ''); L.push([ch, ch]); }
+  return L;
+}
+function audit() {
+  if (!AU) AU = { list: auditList(), i: 0, bad: [], run: false, tm: 0 };
+  const it = AU.list[AU.i], bad = AU.bad.includes(it[0]);
+  shell(topbar(backBtn('parent'), '소리 점검') + `<main class="audit">
+    <div class="au-big ${bad ? 'bad' : ''}">${esc(it[0])}</div><div class="au-sub">${AU.i + 1} / ${AU.list.length} · 읽는 말: ${esc(it[1])}</div>
+    <div class="row"><button class="btn ghost" data-act="au-prev">이전</button><button class="btn" data-act="au-play">${AU.run ? '멈춤' : '자동으로 듣기'}</button><button class="btn ghost" data-act="au-next">다음</button></div>
+    <div class="row"><button class="btn ghost" data-act="au-hear">다시 듣기</button><button class="btn danger" data-act="au-bad">${bad ? '표시 취소' : '이상해요(바람 소리)'}</button></div>
+    <div class="au-list"><b>이상하다고 표시한 글자 ${AU.bad.length}개</b><p>${AU.bad.map(esc).join(' ') || '아직 없어요'}</p><button class="btn ghost" data-act="au-copy">목록 복사</button></div>
+    <p class="sub">자동으로 듣기를 누르면 2초마다 다음 글자를 읽어 줘요. 바람 빠지는 소리나 이상한 소리가 나면 "이상해요"를 눌러 주세요.</p></main>`);
+}
+function auditTick() { if (!AU || !AU.run || view !== 'audit') { if (AU) AU.run = false; return; } speak(AU.list[AU.i][1]); AU.tm = setTimeout(() => { if (!AU || !AU.run || view !== 'audit') return; AU.i = (AU.i + 1) % AU.list.length; audit(); auditTick(); }, 2100); }
+
 /* ---------- 단어 놀이 ---------- */
 let G = null;
 function words() {
@@ -510,7 +531,8 @@ function parent() {
     <section class="card"><div class="set"><label for="snd">소리 켜기</label><input id="snd" type="checkbox" ${S.sound ? 'checked' : ''}></div>
       <div class="set"><label for="voice">목소리</label><select id="voice"><option value="">자동(추천)</option>${(window.speechSynthesis ? speechSynthesis.getVoices() : []).filter((v) => /^ko/i.test(v.lang)).map((v) => `<option value="${esc(v.name)}" ${S.voice === v.name ? 'selected' : ''}>${esc(v.name.replace(/^Microsoft |^Google /, ''))}${v.localService ? '' : ' ☁'}</option>`).join('')}</select></div>
       <div class="set"><label for="rate">말하는 속도</label><input id="rate" type="range" min="0.5" max="1.1" step="0.05" value="${S.rate}"></div>
-      <button class="btn ghost" data-act="say" data-t="가나다라마바사">소리 들어 보기</button></section>
+      <button class="btn ghost" data-act="say" data-t="가나다라마바사">소리 들어 보기</button>
+      <button class="btn ghost" data-act="audit">글자 소리 점검</button></section>
     <section class="card"><b>학습 기록</b><p>별 ${S.stars}개 · 따라 쓴 글자 ${Object.keys(S.traced).length}개 · 맞힌 단어 ${S.wordsOk}개</p><button class="btn danger" data-act="reset">기록 지우기</button></section>
     <section class="card about"><b>개인정보</b><p>이 앱은 이름, 위치, 사진 등을 수집하지 않아요. 기록은 이 기기 안에만 저장되고 광고나 추적이 없어요.</p><p class="sub">한글 친구 ${APP_VERSION} · 캐릭터와 글자 모양은 직접 만들었어요. 소리는 기기의 한국어 음성을 사용해요.</p></section></main>`, false);
 }
@@ -531,6 +553,12 @@ $app.addEventListener('click', async (e) => {
   if (a === 'buddy') { S.buddy = t.dataset.id; save(); sfx.pick(t.dataset.id); const nm = (FRIENDS.find((f) => f.id === t.dataset.id) || {}).name; setTimeout(() => speak(nm, t.dataset.id), 800); friends(); const nt = document.querySelector('.fr:not(.lock) svg.mascot'); const el = [...document.querySelectorAll('.fr')].find((x) => x.dataset.id === t.dataset.id); if (el) { flash(el.querySelector('svg.mascot'), 'jump'); burstAt(el, 12, 90); } return; }
   if (a === 'wf') { wfilter = +t.dataset.k; sfx.pop(); return wlist(); }
   if (a === 'wword') { sfx.pop(); W = { w: WORDS[+t.dataset.i], i: 0 }; return go('wwrite'); }
+  if (a === 'audit') return go('audit');
+  if (a === 'au-play') { AU.run = !AU.run; clearTimeout(AU.tm); audit(); if (AU.run) auditTick(); return; }
+  if (a === 'au-next' || a === 'au-prev') { clearTimeout(AU.tm); AU.i = (AU.i + (a === 'au-next' ? 1 : AU.list.length - 1)) % AU.list.length; audit(); speak(AU.list[AU.i][1]); if (AU.run) auditTick(); return; }
+  if (a === 'au-hear') { speak(AU.list[AU.i][1]); return; }
+  if (a === 'au-bad') { const k = AU.list[AU.i][0], j = AU.bad.indexOf(k); if (j >= 0) AU.bad.splice(j, 1); else AU.bad.push(k); audit(); return; }
+  if (a === 'au-copy') { try { await navigator.clipboard.writeText(AU.bad.join(',')); t.textContent = '복사했어요!'; } catch (e) { t.textContent = '복사 안 됨 — 글자를 직접 알려 주세요'; } return; }
   if (a === 'say' && t.id === 'res') { flash(t, 'pop'); burstAt(t, 10, 80); }
   if (a === 'say') { speak(t.dataset.t, null, !!t.dataset.slow); sfx.pop(); const m = t.querySelector('svg.mascot') || t.closest('.fr')?.querySelector('svg.mascot'); if (m) flash(m, 'jump'); return; }
   if (a === 'pc') { sy.c = t.dataset.c; syll(); return popResult(); }
