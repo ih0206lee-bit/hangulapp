@@ -1,7 +1,7 @@
 'use strict';
 /* 한글 친구 — 유아용 한글 익히기. 서버 없이 이 기기에만 저장합니다. */
 const KEY = 'hangulapp.v1';
-const APP_VERSION = 'v28'; // sw.js의 VERSION과 같게 유지
+const APP_VERSION = 'v29'; // sw.js의 VERSION과 같게 유지
 const CFG = window.APP_CONFIG || {};
 const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 const plugin = (n) => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n]) || null;
@@ -328,7 +328,7 @@ function makePainter(cv, ch, onDone, onState) {
   const toBox = (e) => { const r = cv.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 100, ((e.clientY - r.top) / r.height) * 100]; };
   const BR = 15; // 붓 굵기(칸의 %): 글자 획 굵기와 비슷해서 획 가운데를 따라 쓰면 그 획이 채워짐
   function stroke(a, b) {
-    cx2.strokeStyle = '#000'; cx2.lineCap = 'round'; cx2.lineWidth = 10 * G / 100; cx2.beginPath(); cx2.moveTo(a[0] * G / 100, a[1] * G / 100); cx2.lineTo(b[0] * G / 100 + 0.01, b[1] * G / 100); cx2.stroke(); // 획별 판정용 좁은 붓(반경 5)
+    cx2.strokeStyle = '#000'; cx2.lineCap = 'round'; cx2.lineWidth = 12 * G / 100; cx2.beginPath(); cx2.moveTo(a[0] * G / 100, a[1] * G / 100); cx2.lineTo(b[0] * G / 100 + 0.01, b[1] * G / 100); cx2.stroke(); // 채점용 붓(반경 6)
     const k = pl.width / 100, x = pl.getContext('2d'); x.strokeStyle = '#000'; x.lineCap = 'round'; x.lineWidth = BR * k; x.beginPath(); x.moveTo(a[0] * k, a[1] * k); x.lineTo(b[0] * k + 0.01, b[1] * k); x.stroke();
     px2.strokeStyle = '#000'; px2.lineCap = 'round'; px2.lineWidth = BR * G / 100; px2.beginPath(); px2.moveTo(a[0] * G / 100, a[1] * G / 100); px2.lineTo(b[0] * G / 100 + 0.01, b[1] * G / 100); px2.stroke();
   }
@@ -338,8 +338,9 @@ function makePainter(cv, ch, onDone, onState) {
     let bad = 0, agg = {};
     if (reg && smp.length) { // 획마다 중심선을 따라 지나갔는지(중심선에서 9 이내를 지난 점의 비율)
       const cd = cx2.getImageData(0, 0, G, G).data, near = (px, py) => { const x = Math.min(G - 1, Math.max(0, Math.round(px))), y = Math.min(G - 1, Math.max(0, Math.round(py))); return cd[(y * G + x) * 4 + 3] > 100; };
-      const hk = new Array(regN.length).fill(0); for (let i = 0; i < G * G; i++) if (ink[i] && cd[(i) * 4 + 3] > 100) hk[reg[i]]++; // 좁은 붓(반경 5)이 닿은 글자 모양만 셈
-      regN.forEach((n, k) => { if (n < 25) return; const p = hk[k] / n; (cv.__dbg = cv.__dbg || {})[k] = +p.toFixed(2); const g = regNames[k], o = agg[g] || (agg[g] = { g, ok: true, p: 1 }); if (p < 0.5) { o.ok = false; bad++; } if (p < o.p) o.p = p; });
+      const hk = new Array(regN.length).fill(0), gN = {}, gH = {}; for (let i = 0; i < G * G; i++) if (ink[i]) { const g = regNames[reg[i]]; gN[g] = (gN[g] || 0) + 1; if (cd[i * 4 + 3] > 100) { hk[reg[i]]++; gH[g] = (gH[g] || 0) + 1; } }
+      for (const g in gN) { const p = (gH[g] || 0) / gN[g], o = agg[g] = { g, ok: p >= 0.75, p }; if (!o.ok) bad++; } // 자음·모음·받침: 각각 글자 모양의 75% 이상 덮어야 함
+      regN.forEach((n, k) => { if (n < 25) return; const p = hk[k] / n; (cv.__dbg = cv.__dbg || {})[k] = +p.toFixed(2); const o = agg[regNames[k]]; if (p < 0.5) { if (o.ok) bad++; o.ok = false; } if (p < o.p) o.p = Math.min(o.p, p + 0.0); }); // 획 하나라도 반 아래면 불합격
       if (onState) onState(['C', 'V', 'F'].filter((g) => agg[g]).map((g) => agg[g]));
     } else { const hit = new Array(N.length).fill(0); for (let i = 0; i < G * G; i++) if (ink[i] && d[i * 4 + 3] > 100) hit[R[i]]++; N.forEach((n, k) => { if (n >= 25 && hit[k] < n * 0.68) bad++; }); }
     return { cov: inkN ? c / inkN : 0, bad };
@@ -365,7 +366,7 @@ function makePainter(cv, ch, onDone, onState) {
   function mv(e) { if (!drawing || done) return; e.preventDefault(); const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; for (const ev of (evs.length ? evs : [e])) { const b = toBox(ev); stroke(last, b); last = b; if (trail.length) trail[trail.length - 1].pts.push(b); } idle = performance.now(); if ((++mvN) % 6 === 0) coverage(); }
   function up() { if (!drawing) return; drawing = false; idle = performance.now(); if (trail.length) trail[trail.length - 1].t = performance.now(); check(true); }
   cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-  cv.__ink = () => ink; cv.__reg = () => reg; // 시험용
+  cv.__ink = () => ink; cv.__reg = () => reg; cv.__grp = () => regNames; // 시험용
   size(); const ro = new ResizeObserver(() => { const r = cv.getBoundingClientRect(); if (Math.round(r.width) !== W) size(); }); ro.observe(cv); raf = requestAnimationFrame(frame);
   if (document.fonts && document.fonts.load) document.fonts.load('100px Jua', ch).then(() => { build(); });
   return { destroy() { cancelAnimationFrame(raf); ro.disconnect(); } };
