@@ -1,7 +1,7 @@
 'use strict';
 /* 한글 친구 — 유아용 한글 익히기. 서버 없이 이 기기에만 저장합니다. */
 const KEY = 'hangulapp.v1';
-const APP_VERSION = 'v23'; // sw.js의 VERSION과 같게 유지
+const APP_VERSION = 'v24'; // sw.js의 VERSION과 같게 유지
 const CFG = window.APP_CONFIG || {};
 const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 const plugin = (n) => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n]) || null;
@@ -303,19 +303,21 @@ function makePainter(cv, ch, onDone) {
   const gl = document.createElement('canvas'), pl = document.createElement('canvas'), tmp = document.createElement('canvas'); // 글자, 칠한 자국, 합성용
   const G = 100, gm = document.createElement('canvas'), pm = document.createElement('canvas'); gm.width = gm.height = pm.width = pm.height = G; // 채점용 작은 판
   const gx = gm.getContext('2d', { willReadFrequently: true }), px2 = pm.getContext('2d', { willReadFrequently: true });
-  const trail = []; let ink = null, inkN = 0, cells = [], comp = null, compN = [], fit = { s: 1, x: 0, y: 0 };
-  const drawGlyph = (c, size, color) => { const x = c.getContext('2d'); x.clearRect(0, 0, size, size); x.save(); x.translate(fit.x * size, fit.y * size); x.scale(fit.s, fit.s); x.fillStyle = color; x.font = `${size * 0.9}px Jua, system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillText(ch, size / 2, size * 0.8); x.restore(); };
-  function calibrate() { // 글자가 칸 가운데에 크게 오도록 위치·크기 맞춤
-    const t = document.createElement('canvas'); t.width = t.height = 200; fit = { s: 1, x: 0, y: 0 }; drawGlyph(t, 200, '#000');
-    const d = t.getContext('2d').getImageData(0, 0, 200, 200).data; let x0 = 200, y0 = 200, x1 = 0, y1 = 0;
-    for (let y = 0; y < 200; y++) for (let x = 0; x < 200; x++) if (d[(y * 200 + x) * 4 + 3] > 100) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-    if (x1 <= x0) return; const bw = (x1 - x0) / 200, bh = (y1 - y0) / 200, s = Math.min(0.84 / bw, 0.84 / bh, 1.25);
-    const cx = (x0 + x1) / 2 / 200, cy = (y0 + y1) / 2 / 200; // 이미 s배 확대할 때 기준점(좌상단)이 바뀌므로 보정
-    fit = { s, x: 0.5 - cx * s, y: 0.5 - cy * s };
+  const trail = []; let ink = null, inkN = 0, cells = [], comp = null, compN = [], reg = null, regN = [], fit = { s: 1, x: 0, y: 0 };
+  const drawGlyph = (c, size, color) => { const x = c.getContext('2d'); x.clearRect(0, 0, size, size); x.fillStyle = color; x.font = `${size * 0.95}px Jua, system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillText(ch, size * 0.495, size * 0.79); };
+  function regions() { // 글자의 각 칸을 가장 가까운 자음·모음·받침 조각에 배정(구역별로 따로 채점)
+    reg = null; regN = []; let ps = null; try { ps = typeof syllPieces === 'function' ? syllPieces(ch) : null; } catch (e) { ps = null; }
+    if (!ps || ps.length < 2) return;
+    const groups = {}; for (const p of ps) { const g = p.role[0]; (groups[g] = groups[g] || []).push(...p.strokes); }
+    const names = Object.keys(groups), segs = names.map((g) => { const a = []; for (const st of groups[g]) for (let i = 1; i < st.length; i++) a.push([st[i - 1][0], st[i - 1][1], st[i][0], st[i][1]]); return a; });
+    const dist = (px, py, [x0, y0, x1, y1]) => { const dx = x1 - x0, dy = y1 - y0, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / l)) : 0; return Math.hypot(px - (x0 + dx * t), py - (y0 + dy * t)); };
+    reg = new Int8Array(G * G).fill(-1); regN = names.map(() => 0);
+    for (let i = 0; i < G * G; i++) { if (!ink[i]) continue; const x = i % G + 0.5, y = ((i / G) | 0) + 0.5; let best = 0, bd = 1e9; segs.forEach((sg, k) => { let m = 1e9; for (const q of sg) { const d = dist(x, y, q); if (d < m) m = d; } if (m < bd) { bd = m; best = k; } }); reg[i] = best; regN[best]++; }
   }
   function build() {
-    calibrate(); drawGlyph(gm, G, '#000'); const d = gx.getImageData(0, 0, G, G).data; ink = new Uint8Array(G * G); inkN = 0; cells = [];
+    drawGlyph(gm, G, '#000'); const d = gx.getImageData(0, 0, G, G).data; ink = new Uint8Array(G * G); inkN = 0; cells = [];
     for (let i = 0; i < G * G; i++) if (d[i * 4 + 3] > 110) { ink[i] = 1; inkN++; }
+    regions();
     comp = new Int16Array(G * G).fill(-1); compN = []; // 떨어져 있는 덩어리(자음·모음 등)를 따로 센다
     for (let i = 0; i < G * G; i++) { if (!ink[i] || comp[i] >= 0) continue; const id = compN.length, st = [i]; comp[i] = id; let n = 0; while (st.length) { const c = st.pop(); n++; const x = c % G, y = (c / G) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= G || Y >= G) continue; const j = Y * G + X; if (ink[j] && comp[j] < 0) { comp[j] = id; st.push(j); } } } compN.push(n); }
     for (let cy = 0; cy < 10; cy++) for (let cx = 0; cx < 10; cx++) { let n = 0; for (let y = 0; y < 10; y++) for (let x = 0; x < 10; x++) n += ink[(cy * 10 + y) * G + cx * 10 + x]; if (n >= 10) cells.push([cx, cy, n]); }
@@ -330,8 +332,8 @@ function makePainter(cv, ch, onDone) {
   }
   function coverage() {
     const d = px2.getImageData(0, 0, G, G).data; let c = 0; for (let i = 0; i < G * G; i++) if (ink[i] && d[i * 4 + 3] > 100) c++;
-    const hit = new Array(compN.length).fill(0); for (let i = 0; i < G * G; i++) if (ink[i] && d[i * 4 + 3] > 100) hit[comp[i]]++;
-    let bad = 0; compN.forEach((n, k) => { if (n >= 25 && hit[k] < n * 0.6) bad++; }); // 덩어리마다 60% 이상 칠해야 함
+    const R = reg || comp, N = reg ? regN : compN, hit = new Array(N.length).fill(0); for (let i = 0; i < G * G; i++) if (ink[i] && d[i * 4 + 3] > 100) hit[R[i]]++;
+    let bad = 0; N.forEach((n, k) => { if (n >= 25 && hit[k] < n * 0.6) bad++; }); // 자음·모음·받침(또는 떨어진 덩어리)마다 60% 이상 칠해야 함
     return { cov: inkN ? c / inkN : 0, bad };
   }
   function check(final) { const r = coverage(); cv.dataset.cov = r.cov.toFixed(2); if (!done && r.cov >= 0.77 && r.bad === 0) { done = true; cv.dataset.done = '1'; burstAt(cv, 18, 120); onDone(); return r; } if (final && r.cov - lastCov > 0.04) { sfx.pop(); } if (final) lastCov = r.cov; return r; }
@@ -355,7 +357,7 @@ function makePainter(cv, ch, onDone) {
   function mv(e) { if (!drawing || done) return; e.preventDefault(); const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; for (const ev of (evs.length ? evs : [e])) { const b = toBox(ev); stroke(last, b); last = b; if (trail.length) trail[trail.length - 1].pts.push(b); } idle = performance.now(); }
   function up() { if (!drawing) return; drawing = false; idle = performance.now(); if (trail.length) trail[trail.length - 1].t = performance.now(); check(true); }
   cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-  cv.__ink = () => ink; // 시험용
+  cv.__ink = () => ink; cv.__reg = () => reg; // 시험용
   size(); const ro = new ResizeObserver(() => { const r = cv.getBoundingClientRect(); if (Math.round(r.width) !== W) size(); }); ro.observe(cv); raf = requestAnimationFrame(frame);
   if (document.fonts && document.fonts.load) document.fonts.load('100px Jua', ch).then(() => { build(); });
   return { destroy() { cancelAnimationFrame(raf); ro.disconnect(); } };
