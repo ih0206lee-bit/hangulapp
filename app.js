@@ -1,7 +1,7 @@
 'use strict';
 /* 한글 친구 — 유아용 한글 익히기. 서버 없이 이 기기에만 저장합니다. */
 const KEY = 'hangulapp.v1';
-const APP_VERSION = 'v12'; // sw.js의 VERSION과 같게 유지
+const APP_VERSION = 'v13'; // sw.js의 VERSION과 같게 유지
 const CFG = window.APP_CONFIG || {};
 const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 const plugin = (n) => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n]) || null;
@@ -26,8 +26,8 @@ const pickVoice = () => {
 if (window.speechSynthesis) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
 // 친구마다 목소리 높이가 달라요(곰은 굵게, 병아리는 높고 귀엽게)
 const VOICE = { bunny: 1.2, bear: 0.9, chick: 1.25, cat: 1.15, dog: 1.0, panda: 0.95, fox: 1.1, frog: 1.05 };
-// 글자 이름은 천천히 또박또박: 속도를 늦추고 '기역'을 '기, 역'처럼 끊어 읽어요
-const slowText = (s) => (/^[가-힣]{2}$/.test(s) ? s[0] + ', ' + s[1] : s);
+// 글자 이름은 천천히 또박또박(속도만 늦춤)
+const slowText = (s) => s; // 끊어 읽지 않고 이름 그대로, 속도만 늦춥니다
 async function speak(text, who, slow) {
   if (slow) text = slowText(text);
   if (!S.sound || !text) return;
