@@ -1,7 +1,7 @@
 'use strict';
 /* 한글 친구 — 유아용 한글 익히기. 서버 없이 이 기기에만 저장합니다. */
 const KEY = 'hangulapp.v1';
-const APP_VERSION = 'v33'; // sw.js의 VERSION과 같게 유지
+const APP_VERSION = 'v34'; // sw.js의 VERSION과 같게 유지
 const CFG = window.APP_CONFIG || {};
 const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 const plugin = (n) => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n]) || null;
@@ -33,23 +33,30 @@ let spkTok = 0;
 let VM = null, curAudio = null;
 fetch('voices/manifest.json').then((r) => (r.ok ? r.json() : null)).then((m) => { if (m && m.voices && m.voices.length) { VM = { voices: m.voices, texts: new Map(Object.entries(m.texts)) }; if (view === 'parent') parent(); } }).catch(() => {});
 const recVoice = () => (VM && (!S.voice ? VM.voices[0].id : S.voice.startsWith('g:') ? (VM.voices.find((v) => 'g:' + v.id === S.voice) || {}).id : null)) || null;
+const warmed = new Set();
+function warm(texts) { const rid = recVoice(); if (!rid) return; for (const t of texts) { const f = VM.texts.get(t); if (!f) continue; const u = `voices/${rid}/${f}.mp3`; if (warmed.has(u)) continue; warmed.add(u); fetch(u).catch(() => {}); } } // 화면에 있는 말을 미리 받아 두어 누르자마자 나게
 function playRec(id, text, rate) {
   return new Promise((ok) => {
     const a = new Audio(`voices/${id}/${VM.texts.get(text)}.mp3`); a.preservesPitch = true; a.playbackRate = Math.max(0.5, Math.min(1.25, rate));
-    if (curAudio) curAudio.pause(); curAudio = a; a.onended = () => ok(true); a.onerror = () => ok(false); a.play().catch(() => ok(false));
+    if (curAudio) curAudio.pause(); curAudio = a; let started = false;
+    const dog = setTimeout(() => { if (!started) { a.pause(); ok(false); } }, 700); // 700ms 안에 시작 못 하면 기기 목소리로 대신(소리가 안 나는 일 방지)
+    a.onplaying = () => { started = true; clearTimeout(dog); }; a.onended = () => ok(true); a.onerror = () => { clearTimeout(dog); ok(false); };
+    a.play().catch(() => { clearTimeout(dog); ok(false); });
   });
 }
+let lastSay = { t: '', at: 0 };
 async function speak(text, who, slow) {
   if (slow) text = slowText(text);
   if (!S.sound || !text) return;
+  const nowT = performance.now(); if (lastSay.t === text && nowT - lastSay.at < 700) return; lastSay = { t: text, at: nowT }; // 누르자마자 나온 소리를 클릭 때 또 내지 않음
   const pitch = Math.min(1.25, VOICE[who || curFriend().id] || 1.1), rate = slow ? Math.max(0.4, S.rate * 0.62) : S.rate;
   const rid = recVoice(); ++spkTok;
-  if (rid && VM.texts.has(text)) { if (window.speechSynthesis) speechSynthesis.cancel(); if (await playRec(rid, text, rate)) return; }
+  if (rid && VM.texts.has(text)) { if (window.speechSynthesis) speechSynthesis.cancel(); if (await playRec(rid, text, rate)) return; lastSay.at = 0; }
   const tts = NATIVE ? plugin('TextToSpeech') : null;
   if (tts) { try { await tts.stop(); await tts.speak({ text, lang: 'ko-KR', rate, pitch, volume: 1 }); } catch (e) { /* ignore */ } return; }
   if (!window.speechSynthesis) return;
-  speechSynthesis.cancel(); if (speechSynthesis.paused) speechSynthesis.resume();
-  const my = ++spkTok; await new Promise((r) => setTimeout(r, 60)); if (my !== spkTok) return; // 안드로이드 크롬은 cancel 직후 바로 말하면 소리가 씹힐 때가 있음
+  const busy = speechSynthesis.speaking || speechSynthesis.pending; speechSynthesis.cancel(); if (speechSynthesis.paused) speechSynthesis.resume();
+  const my = ++spkTok; if (busy) { await new Promise((r) => setTimeout(r, 40)); if (my !== spkTok) return; } // 안드로이드 크롬은 cancel 직후 바로 말하면 소리가 씹힐 때가 있음
   const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; u.rate = rate; u.pitch = pitch; if (koVoice) u.voice = koVoice;
   speechSynthesis.speak(u);
 }
@@ -183,7 +190,7 @@ const topbar = (left, title) => `<header class="top">${left || '<span class="spa
 const NAV = [['home', 'home', '홈'], ['picker', 'letters', '글자'], ['syll', 'build', '만들기'], ['words', 'play', '놀이'], ['friends', 'heart', '친구']];
 const navBar = () => `<nav class="nav-bar" aria-label="메뉴">${NAV.map(([v, i, l]) => `<button class="nv ${view === v || (v === 'words' && view === 'wlist') ? 'on' : ''}" data-act="nav" data-v="${v}">${ic(i, 26)}<span>${l}</span></button>`).join('')}</nav>`;
 function shell(html, nav = true) { $app.innerHTML = `<div class="screen ${nav ? 'has-nav' : ''}">${html}</div>${nav ? navBar() : ''}`; }
-function render() { ({ home, picker, letter, syll, words, game, friends, parent, wlist, wwrite, audit }[view] || home)(); }
+function render() { setTimeout(() => { if (VM) warm([...document.querySelectorAll('[data-t]')].map((el) => el.dataset.t)); }, 0); ({ home, picker, letter, syll, words, game, friends, parent, wlist, wwrite, audit }[view] || home)(); }
 const nextLetter = () => { for (const [k, L] of [['cons', CONS], ['vow', VOWS]]) { const i = L.findIndex((x) => !S.traced[x.c]); if (i >= 0) return { k, i, l: L[i] }; } return { k: 'cons', i: 0, l: CONS[0] }; };
 
 /* ---------- 홈 ---------- */
@@ -227,8 +234,8 @@ function letter() {
         <button class="circle" data-act="step" data-d="1" ${i === L.length - 1 ? 'disabled' : ''} aria-label="다음 글자">${ic('next', 26)}</button></div>
       <button class="wordchip" data-act="say" data-t="${esc(l.ex[0])}"><span class="em">${l.ex[1]}</span><b>${esc(l.ex[0])}</b>${ic('speaker', 20)}</button>
     </main>`, false);
-  if (letterTab === 'write') startTracer(l);
-  else { stopTracer(); setTimeout(() => speak(say, null, true), 250); }
+  if (letterTab === 'write') startTracer(l); else stopTracer();
+  setTimeout(() => speak(say, null, true), 120); // 보기·써 보기 모두 들어가자마자 읽어 줌
 }
 function seeHtml(l) {
   let d = 0;
@@ -247,7 +254,7 @@ function startTracer(l) {
   const cv = document.getElementById('cv'); if (!cv) return;
   tracer = makeTracer(cv, l.strokes, () => {
     S.traced[l.c] = (S.traced[l.c] || 0) + 1; addStars(1); save();
-    celebrate();
+    celebrate(); setTimeout(() => speak(l.name || l.say, null, true), 500); // 다 쓰면 이름을 다시 불러 줌
     const next = document.querySelector('.circle[data-d="1"]');
     setTimeout(() => { if (next && !next.disabled) next.classList.add('pulse'); }, 600);
   });
@@ -550,6 +557,12 @@ function parent() {
 }
 
 /* ---------- 이벤트 ---------- */
+// 누르는 순간(손가락이 닿자마자) 소리를 시작: click 은 손가락을 뗄 때 와서 늦어요
+$app.addEventListener('pointerdown', (e) => {
+  const t = e.target.closest('[data-act]'); if (!t || t.disabled) return; const a = t.dataset.act;
+  if (a === 'say') { speak(t.dataset.t, null, !!t.dataset.slow); sfx.pop(); return; }
+  if (view === 'syll' && (a === 'pc' || a === 'pv' || a === 'pf')) { const c = t.dataset.c; speak(compose(a === 'pc' ? c : sy.c, a === 'pv' ? c : sy.v, a === 'pf' ? c : sy.f)); }
+});
 $app.addEventListener('click', async (e) => {
   const t = e.target.closest('[data-act]'); if (!t) return; const a = t.dataset.act;
   if (a === 'back') { const to = t.dataset.to || 'home'; stopTracer(); if (to.startsWith('picker')) { param = to.endsWith('vow') ? 'vow' : 'cons'; view = 'picker'; return render(); } view = to; if (to === 'home') param = null; return render(); }
@@ -572,7 +585,7 @@ $app.addEventListener('click', async (e) => {
   if (a === 'au-bad') { const k = AU.list[AU.i][0], j = AU.bad.indexOf(k); if (j >= 0) AU.bad.splice(j, 1); else AU.bad.push(k); audit(); return; }
   if (a === 'au-copy') { try { await navigator.clipboard.writeText(AU.bad.join(',')); t.textContent = '복사했어요!'; } catch (e) { t.textContent = '복사 안 됨 — 글자를 직접 알려 주세요'; } return; }
   if (a === 'say' && t.id === 'res') { flash(t, 'pop'); burstAt(t, 10, 80); }
-  if (a === 'say') { speak(t.dataset.t, null, !!t.dataset.slow); sfx.pop(); const m = t.querySelector('svg.mascot') || t.closest('.fr')?.querySelector('svg.mascot'); if (m) flash(m, 'jump'); return; }
+  if (a === 'say') { if (performance.now() - lastSay.at > 700) { speak(t.dataset.t, null, !!t.dataset.slow); sfx.pop(); } /* 이미 누르는 순간 소리가 났으면 다시 내지 않음 */ const m = t.querySelector('svg.mascot') || t.closest('.fr')?.querySelector('svg.mascot'); if (m) flash(m, 'jump'); return; }
   if (a === 'pc') { sy.c = t.dataset.c; syll(); return popResult(); }
   if (a === 'pf') { sy.f = t.dataset.c; syll(); return popResult(); }
   if (a === 'pv') { sy.v = t.dataset.c; syll(); return popResult(); }
