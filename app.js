@@ -29,10 +29,22 @@ const VOICE = { bunny: 1.2, bear: 0.9, chick: 1.25, cat: 1.15, dog: 1.0, panda: 
 // 글자 이름은 천천히 또박또박(속도만 늦춤)
 const slowText = (s) => s; // 끊어 읽지 않고 이름 그대로, 속도만 늦춥니다
 let spkTok = 0;
+// 미리 녹음한 구글 목소리(voices/): S.voice 가 '' 이면 첫 번째, 'g:이름' 이면 그 목소리. 기기 목소리를 고르면 쓰지 않고, 녹음에 없는 말은 기기 TTS로 대신합니다.
+let VM = null, curAudio = null;
+fetch('voices/manifest.json').then((r) => (r.ok ? r.json() : null)).then((m) => { if (m && m.voices && m.voices.length) { VM = { voices: m.voices, texts: new Set(m.texts) }; if (view === 'parent') parent(); } }).catch(() => {});
+const recVoice = () => (VM && (!S.voice ? VM.voices[0].id : S.voice.startsWith('g:') ? (VM.voices.find((v) => 'g:' + v.id === S.voice) || {}).id : null)) || null;
+function playRec(id, text, rate) {
+  return new Promise((ok) => {
+    const a = new Audio(`voices/${id}/${encodeURIComponent(text)}.mp3`); a.preservesPitch = true; a.playbackRate = Math.max(0.5, Math.min(1.25, rate));
+    if (curAudio) curAudio.pause(); curAudio = a; a.onended = () => ok(true); a.onerror = () => ok(false); a.play().catch(() => ok(false));
+  });
+}
 async function speak(text, who, slow) {
   if (slow) text = slowText(text);
   if (!S.sound || !text) return;
   const pitch = Math.min(1.25, VOICE[who || curFriend().id] || 1.1), rate = slow ? Math.max(0.4, S.rate * 0.62) : S.rate;
+  const rid = recVoice(); ++spkTok;
+  if (rid && VM.texts.has(text)) { if (window.speechSynthesis) speechSynthesis.cancel(); if (await playRec(rid, text, rate)) return; }
   const tts = NATIVE ? plugin('TextToSpeech') : null;
   if (tts) { try { await tts.stop(); await tts.speak({ text, lang: 'ko-KR', rate, pitch, volume: 1 }); } catch (e) { /* ignore */ } return; }
   if (!window.speechSynthesis) return;
@@ -508,7 +520,7 @@ function gate() {
 function parent() {
   shell(topbar(backBtn(), '부모님 메뉴') + `<main class="parent">
     <section class="card"><div class="set"><label for="snd">소리 켜기</label><input id="snd" type="checkbox" ${S.sound ? 'checked' : ''}></div>
-      <div class="set"><label for="voice">목소리</label><select id="voice"><option value="">자동(추천)</option>${(window.speechSynthesis ? speechSynthesis.getVoices() : []).filter((v) => /^ko/i.test(v.lang)).map((v) => `<option value="${esc(v.name)}" ${S.voice === v.name ? 'selected' : ''}>${esc(v.name.replace(/^Microsoft |^Google /, ''))}${v.localService ? '' : ' ☁'}</option>`).join('')}</select></div>
+      <div class="set"><label for="voice">목소리</label><select id="voice">${VM ? VM.voices.map((v, i) => `<option value="${i ? 'g:' + v.id : ''}" ${(S.voice === 'g:' + v.id || (!i && !S.voice)) ? 'selected' : ''}>${v.name} (${v.g === 'F' ? '여' : '남'}${i ? '' : ', 추천'})</option>`).join('') : '<option value="">자동(추천)</option>'}${(window.speechSynthesis ? speechSynthesis.getVoices() : []).filter((v) => /^ko/i.test(v.lang)).map((v) => `<option value="${esc(v.name)}" ${S.voice === v.name ? 'selected' : ''}>기기: ${esc(v.name.replace(/^Microsoft |^Google /, ''))}${v.localService ? '' : ' ☁'}</option>`).join('')}</select></div>
       <div class="set"><label for="rate">말하는 속도</label><input id="rate" type="range" min="0.5" max="1.1" step="0.05" value="${S.rate}"></div>
       <button class="btn ghost" data-act="say" data-t="가나다라마바사">소리 들어 보기</button></section>
     <section class="card"><b>학습 기록</b><p>별 ${S.stars}개 · 따라 쓴 글자 ${Object.keys(S.traced).length}개 · 맞힌 단어 ${S.wordsOk}개</p><button class="btn danger" data-act="reset">기록 지우기</button></section>
