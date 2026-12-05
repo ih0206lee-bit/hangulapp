@@ -1,7 +1,7 @@
 'use strict';
 /* 한글 친구 — 유아용 한글 익히기. 서버 없이 이 기기에만 저장합니다. */
 const KEY = 'hangulapp.v1';
-const APP_VERSION = 'v26'; // sw.js의 VERSION과 같게 유지
+const APP_VERSION = 'v27'; // sw.js의 VERSION과 같게 유지
 const CFG = window.APP_CONFIG || {};
 const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 const plugin = (n) => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n]) || null;
@@ -348,9 +348,9 @@ function makePainter(cv, ch, onDone, onState) {
       ctx.drawImage(tmp, 0, 0);
       if (now - idle > 6000 && !drawing) { ctx.globalAlpha = 0.25 + 0.2 * Math.sin(now / 250); ctx.drawImage(gl, 0, 0); ctx.globalAlpha = 1; } // 한참 가만히 있으면 글자가 깜빡여 알려줌
     }
-    for (let i = trail.length - 1; i >= 0; i--) { // 손가락이 지나간 자리에 펜 자국(잠깐 보였다 사라짐)
-      const tr = trail[i], age = tr.t ? now - tr.t : 0; if (age > 900) { trail.splice(i, 1); continue; }
-      ctx.save(); ctx.globalAlpha = 1 - age / 900; ctx.strokeStyle = '#6C5CE7'; ctx.lineWidth = 3.2 * dpr * Math.max(1, W / 300); ctx.lineCap = ctx.lineJoin = 'round'; ctx.beginPath(); tr.pts.forEach((q, j) => (j ? ctx.lineTo(q[0] * cv.width / 100, q[1] * cv.width / 100) : ctx.moveTo(q[0] * cv.width / 100, q[1] * cv.width / 100))); ctx.stroke(); ctx.restore();
+    for (let i = trail.length - 1; i >= 0; i--) { // 손가락이 지나간 자리에 펜 자국(글자를 다 쓸 때까지 남음)
+      const tr = trail[i]; if (done) { trail.length = 0; break; } // 쓴 자국은 글자를 다 쓸 때까지 계속 남김
+      ctx.save(); ctx.globalAlpha = 0.85; ctx.strokeStyle = '#6C5CE7'; ctx.lineWidth = 3.2 * dpr * Math.max(1, W / 300); ctx.lineCap = ctx.lineJoin = 'round'; ctx.beginPath(); tr.pts.forEach((q, j) => (j ? ctx.lineTo(q[0] * cv.width / 100, q[1] * cv.width / 100) : ctx.moveTo(q[0] * cv.width / 100, q[1] * cv.width / 100))); ctx.stroke(); ctx.restore();
     }
     raf = requestAnimationFrame(frame);
   }
