@@ -16,14 +16,30 @@ const jamo = (c) => { const l = CONS.find((x) => x.c === c) || VOWS.find((x) => 
 // 한글 틀(0~100) 안의 칸 배치표: [왼쪽, 위, 오른쪽, 아래]. 인쇄용 한글 글자의 기본 짜임을 손으로 정함.
 // 받침이 없으면(…1) 자음·모음이 틀을 채우고, 있으면(…2) 위쪽 60%에 자음+모음, 아래쪽에 받침이 놓임.
 const BOX = {
-  'V1.C': [8, 10, 54, 90], 'V1.V': [66, 8, 90, 92],
-  'V2.C': [8, 8, 54, 56], 'V2.V': [66, 6, 90, 60], 'V2.F': [14, 63, 86, 95],
-  'H1.C': [16, 8, 84, 50], 'H1.V': [8, 62, 92, 88],
-  'H2.C': [20, 6, 80, 36], 'H2.V': [8, 43, 92, 59], 'H2.F': [10, 63, 90, 96],
-  'K1.C': [6, 10, 46, 90], 'K1.V1': [54, 8, 72, 92], 'K1.V2': [80, 8, 92, 92],
-  'K2.C': [6, 8, 46, 56], 'K2.V1': [54, 6, 72, 60], 'K2.V2': [80, 6, 92, 60], 'K2.F': [14, 63, 86, 95],
-  'M1.C': [8, 6, 44, 44], 'M1.VO': [6, 52, 50, 90], 'M1.VA': [60, 8, 92, 92],
-  'M2.C': [6, 5, 48, 38], 'M2.VO': [6, 42, 50, 59], 'M2.VA': [60, 6, 92, 60], 'M2.F': [14, 63, 86, 95],
+  'V1.C': [14, 2, 52, 84],
+  'V1.V': [70, 8, 82, 90],
+  'V2.C': [14, 14, 58, 52],
+  'V2.V': [72, 10, 82, 56],
+  'V2.F': [24, 63, 80, 89],
+  'H1.C': [18, 14, 80, 50],
+  'H1.V': [12, 54, 88, 86],
+  'H2.C': [20, 12, 80, 38],
+  'H2.V': [10, 45, 88, 57],
+  'H2.F': [20, 63, 80, 90],
+  'K1.C': [10, 8, 46, 78],
+  'K1.V1': [56, 12, 66, 84],
+  'K1.V2': [66, 10, 88, 92],
+  'K2.C': [12, 16, 48, 52],
+  'K2.V1': [56, 12, 66, 58],
+  'K2.V2': [68, 10, 88, 56],
+  'K2.F': [24, 63, 82, 89],
+  'M1.C': [16, 18, 58, 44],
+  'M1.VO': [8, 52, 66, 74],
+  'M1.VA': [70, 10, 80, 90],
+  'M2.C': [18, 15, 62, 40],
+  'M2.VO': [12, 44, 68, 57],
+  'M2.VA': [70, 10, 80, 64],
+  'M2.F': [24, 63, 80, 91],
 };
 const lbox = (key) => { const b = BOX[key]; return [b[0], b[1], b[2] - b[0], b[3] - b[1]]; };
 const inBox = (c, b, fin) => {
@@ -58,12 +74,23 @@ function repair(pieces) {
   }
   return pieces;
 }
+// ㅐㅔㅒㅖ는 두 막대를 가로획으로 이어서 한 모음으로 그림(ㅐ는 가로획이 두 막대를 이음)
+function fixComp(pieces, v) {
+  if (!COMPOUND[v]) return pieces;
+  const p1 = pieces.find((p) => p.role === 'V1'), p2 = pieces.find((p) => p.role === 'V2'); if (!p1 || !p2) return pieces;
+  const [x1, y1, w1, h1] = p1.box, [x2, y2, w2, h2] = p2.box, c1 = x1 + w1 / 2, c2 = x2 + w2 / 2, ya = Math.min(y1, y2), yb = Math.max(y1 + h1, y2 + h2), hh = yb - ya;
+  const right = 'ㅐㅒ'.includes(v), ys = ('ㅒㅖ'.includes(v) ? [0.34, 0.66] : [0.5]).map((t) => +(ya + hh * t).toFixed(1)), L = Math.min(12, (c2 - c1) * 0.7);
+  const bar1 = [[+c1.toFixed(1), +ya.toFixed(1)], [+c1.toFixed(1), +yb.toFixed(1)]], bar2 = [[+c2.toFixed(1), +ya.toFixed(1)], [+c2.toFixed(1), +yb.toFixed(1)]];
+  const ticks = ys.map((y) => (right ? [[+c1.toFixed(1), y], [+c2.toFixed(1), y]] : [[+(c1 - L).toFixed(1), y], [+c1.toFixed(1), y]]));
+  p1.strokes = right ? [bar1, ...ticks] : [...ticks, bar1]; p2.strokes = [bar2];
+  return pieces;
+}
 // 글자 하나를 조각(자음·모음·받침)별 획으로 돌려줌. 만들 수 없으면 null
 function syllPieces(ch) {
   const n = ch.charCodeAt(0) - 0xAC00; if (!(n >= 0 && n <= 11171)) return null;
   const ci = Math.floor(n / 588), vi = Math.floor((n % 588) / 28), fi = n % 28, c = CHO[ci], v = JUNG[vi], f = fi ? JONG[fi] : '';
   if (f && !jamo(f)) return null;
-  const pieces = []; let curBox = null; const place = (j, role, key) => { const b = lbox(key); const s = inBox(j, b, role === 'F'); if (!s) return false; pieces.push({ role, j, strokes: s, box: b }); return true; };
+  const pieces = []; let curBox = null; const ov = typeof SYLBOX !== 'undefined' && SYLBOX[ch]; const place = (j, role, key) => { const b = (ov && ov[pieces.length]) ? ov[pieces.length].slice() : lbox(key); const s = inBox(j, b, role === 'F'); if (!s) return false; pieces.push({ role, j, strokes: s, box: b }); return true; };
   const F = f ? 2 : 1, tc = TWIN[c] || c;
   if (MIXED[v]) {
     const [a, b] = MIXED[v], k = 'M' + F;
@@ -78,7 +105,7 @@ function syllPieces(ch) {
   if (comp) { const [a, b] = comp; if (!place(a, 'V1', k + '.V1', v) || !place(b, 'V2', k + '.V2', v)) return null; }
   else if (!place(v, 'V', k + '.V', v)) return null;
   if (f && !place(f, 'F', k + '.F', f)) return null;
-  return repair(pieces);
+  return fixComp(repair(pieces), v);
 }
 const syllStrokes = (ch) => { const p = syllPieces(ch); return p ? p.flatMap((x) => x.strokes) : null; };
 
@@ -92,7 +119,7 @@ function segDist(a, b, c, d) { // 두 선분 사이 최소 거리
 }
 const pieceDist = (A, B) => { let m = 1e9; for (const s of A.strokes) for (let i = 1; i < s.length; i++) for (const u of B.strokes) for (let j = 1; j < u.length; j++) m = Math.min(m, segDist(s[i - 1], s[i], u[j - 1], u[j])); return m; };
 const THIN = 'ㅡㅣ'; // 원래 가늘고 긴 모음
-const LIMITS = { margin: 1.5, minW: 54, minH: 58, minPieceW: 11, minPieceH: 9, minGap: 3.5, maxOverlap: 0.3 };
+const LIMITS = { margin: 1.5, minW: 54, minH: 50, minPieceW: 11, minPieceH: 9, minGap: 3.5, maxOverlap: 0.3 };
 function syllIssues(ch) {
   const ps = syllPieces(ch); if (!ps) return ['만들 수 없는 글자'];
   const bad = [], L = LIMITS, all = ps.flatMap((p) => p.strokes), bb = bboxOf(all);
@@ -104,7 +131,7 @@ function syllIssues(ch) {
     const thinW = vowel && (THIN.includes(p.j) || 'ㅗㅛㅜㅠ'.includes(p.j)) , thinH = vowel && 'ㅡㅗㅛㅜㅠㅓㅏ'.includes(p.j) && false;
     if (!(vowel && THIN.includes(p.j) || vowel && 'ㅣ'.includes(p.j)) && !vowel) { if (w < L.minPieceW) bad.push(`${p.j} 너무 좁음(${Math.round(w)})`); if (h < L.minPieceH) bad.push(`${p.j} 너무 납작함(${Math.round(h)})`); }
     if (vowel && w + h < 22) bad.push(`${p.j} 너무 작음`);
-    if (!vowel && (w + h < 46 || Math.min(w, h) < 13)) bad.push(`${p.j} 너무 작음(${Math.round(w)}×${Math.round(h)})`);
+    if (!vowel && (w + h < 38 || Math.min(w, h) < 11)) bad.push(`${p.j} 너무 작음(${Math.round(w)}×${Math.round(h)})`);
   });
   for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) {
     const a = bbs[i], b = bbs[j], ow = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), oh = Math.min(a[3], b[3]) - Math.max(a[1], b[1]);

@@ -26,3 +26,7 @@
 - 자동 고침: `node tools/check.js --fix` (자·모음 획 가운데 정렬, 단어 tier 교정, version 증가)
 - 단어 추가: `node tools/add-words.js 사과🍎 포도🍇` — 쓰기 불가/모양 문제 단어는 자동 제외
 - 앱은 실행 시에도 같은 검사를 해서, 문제 있는 글자·단어는 쓰기 목록에서 뺍니다.
+
+### 글자 배치표 다시 만들기
+`sylbox.js` 는 글자마다 자음·모음·받침 위치를 실제 폰트와 겹치게 맞춰 저장한 표입니다. 배치 틀(`syllable.js`의 BOX)을 바꾸면
+`tools/fit/worker.js` 를 4개 나눠 돌려(`node worker.js K 4`, K=0~3) 다시 만들 수 있습니다(작업 파일은 `_opt.html` 필요).

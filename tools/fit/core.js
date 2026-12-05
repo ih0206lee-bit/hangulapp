@@ -1,0 +1,10 @@
+window.SZ=200;
+window.fontMask=(ch)=>{const c=document.createElement('canvas');c.width=c.height=SZ;const x=c.getContext('2d');x.fillStyle='#000';x.font=`${SZ*FS}px Jua`;x.textAlign='center';x.textBaseline='alphabetic';x.fillText(ch,SZ/2+FX*SZ,SZ*FY);return x.getImageData(0,0,SZ,SZ).data;};
+window.FS=0.95;window.FX=0;window.FY=0.82;
+window.myMask=(strokes,t)=>{const c=document.createElement('canvas');c.width=c.height=SZ;const x=c.getContext('2d');x.strokeStyle='#000';x.lineWidth=t*SZ/100;x.lineCap='round';x.lineJoin='round';const k=SZ/100;for(const s of strokes){x.beginPath();s.forEach((q,i)=>i?x.lineTo(q[0]*k,q[1]*k):x.moveTo(q[0]*k,q[1]*k));if(s.length===1)x.lineTo(s[0][0]*k+.1,s[0][1]*k);x.stroke();}return x.getImageData(0,0,SZ,SZ).data;};
+window.iou=(a,b)=>{let i=0,u=0;for(let k=3;k<a.length;k+=4){const p=a[k]>100,q=b[k]>100;if(p&&q)i++;if(p||q)u++;}return u?i/u:0;};
+window.inkBox=(d)=>{let x0=1e9,y0=1e9,x1=-1,y1=-1;for(let y=0;y<SZ;y++)for(let x=0;x<SZ;x++)if(d[(y*SZ+x)*4+3]>100){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}return[x0,y0,x1,y1];};
+window.cat=(ch)=>{const n=ch.charCodeAt(0)-0xAC00;const v=JUNG[Math.floor((n%588)/28)],f=n%28;const F=f?2:1;return (COMPOUND[v]?'K':MIXED[v]?'M':VERT.includes(v)?'V':'H')+F;};
+window.allSyl=()=>{const r=[];for(const c of 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ')for(const v of JUNG)for(const f of ['',...'ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎㄲㅆ']){const ch=compose(c,v,f);if(syllPieces(ch))r.push(ch);}return r;};
+window.score=(ch,t)=>{const ps=syllPieces(ch);if(!ps)return 0;return iou(myMask(ps.flatMap(p=>p.strokes),t),FM[ch]||(FM[ch]=fontMask(ch)));};
+window.FM={};

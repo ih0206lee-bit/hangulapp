@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const root = path.join(__dirname, '..');
 function load(content) {
-  const code = fs.readFileSync(path.join(root, 'data.js'), 'utf8') + '\n' + fs.readFileSync(path.join(root, 'syllable.js'), 'utf8') +
+  const code = fs.readFileSync(path.join(root, 'data.js'), 'utf8') + '\n' + fs.readFileSync(path.join(root, 'sylbox.js'), 'utf8') + '\n' + fs.readFileSync(path.join(root, 'syllable.js'), 'utf8') +
     '\n;this.api={jamoIssues,normalizeStrokes,CONS,VOWS,WORDS,FRIENDS,CHO,JUNG,JONG,FIN,compose,syllPieces,syllStrokes,syllIssues,canWrite,LIMITS,jamo};';
   const ctx = {}; vm.createContext(ctx); vm.runInContext(code, ctx);
   const api = ctx.api;

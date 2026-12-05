@@ -1,7 +1,7 @@
 'use strict';
 /* 한글 친구 — 유아용 한글 익히기. 서버 없이 이 기기에만 저장합니다. */
 const KEY = 'hangulapp.v1';
-const APP_VERSION = 'v19'; // sw.js의 VERSION과 같게 유지
+const APP_VERSION = 'v20'; // sw.js의 VERSION과 같게 유지
 const CFG = window.APP_CONFIG || {};
 const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 const plugin = (n) => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n]) || null;
@@ -315,7 +315,7 @@ function wwrite() {
     if (W.i < word.length) { sfx.pop(); setTimeout(wwrite, 700); return; }
     S.wrote[word] = 1; save(); addStars(2); celebrate(); setTimeout(() => speak(word), 1900);
     setTimeout(() => { stopTracer(); view = 'wlist'; W = null; render(); }, 3300);
-  }, { R: 10, sc: 0.66, focus: true });
+  }, { R: 10, sc: 0.62 });
   setTimeout(() => speak(ch), 250);
 }
 
