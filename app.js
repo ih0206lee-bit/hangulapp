@@ -1,7 +1,7 @@
 'use strict';
 /* 한글 친구 — 유아용 한글 익히기. 서버 없이 이 기기에만 저장합니다. */
 const KEY = 'hangulapp.v1';
-const APP_VERSION = 'v31'; // sw.js의 VERSION과 같게 유지
+const APP_VERSION = 'v32'; // sw.js의 VERSION과 같게 유지
 const CFG = window.APP_CONFIG || {};
 const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 const plugin = (n) => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n]) || null;
@@ -31,11 +31,11 @@ const slowText = (s) => s; // 끊어 읽지 않고 이름 그대로, 속도만 �
 let spkTok = 0;
 // 미리 녹음한 구글 목소리(voices/): S.voice 가 '' 이면 첫 번째, 'g:이름' 이면 그 목소리. 기기 목소리를 고르면 쓰지 않고, 녹음에 없는 말은 기기 TTS로 대신합니다.
 let VM = null, curAudio = null;
-fetch('voices/manifest.json').then((r) => (r.ok ? r.json() : null)).then((m) => { if (m && m.voices && m.voices.length) { VM = { voices: m.voices, texts: new Set(m.texts) }; if (view === 'parent') parent(); } }).catch(() => {});
+fetch('voices/manifest.json').then((r) => (r.ok ? r.json() : null)).then((m) => { if (m && m.voices && m.voices.length) { VM = { voices: m.voices, texts: new Map(Object.entries(m.texts)) }; if (view === 'parent') parent(); } }).catch(() => {});
 const recVoice = () => (VM && (!S.voice ? VM.voices[0].id : S.voice.startsWith('g:') ? (VM.voices.find((v) => 'g:' + v.id === S.voice) || {}).id : null)) || null;
 function playRec(id, text, rate) {
   return new Promise((ok) => {
-    const a = new Audio(`voices/${id}/${encodeURIComponent(text)}.mp3`); a.preservesPitch = true; a.playbackRate = Math.max(0.5, Math.min(1.25, rate));
+    const a = new Audio(`voices/${id}/${VM.texts.get(text)}.mp3`); a.preservesPitch = true; a.playbackRate = Math.max(0.5, Math.min(1.25, rate));
     if (curAudio) curAudio.pause(); curAudio = a; a.onended = () => ok(true); a.onerror = () => ok(false); a.play().catch(() => ok(false));
   });
 }
