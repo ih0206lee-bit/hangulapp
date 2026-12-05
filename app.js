@@ -1,7 +1,7 @@
 'use strict';
 /* 한글 친구 — 유아용 한글 익히기. 서버 없이 이 기기에만 저장합니다. */
 const KEY = 'hangulapp.v1';
-const APP_VERSION = 'v22'; // sw.js의 VERSION과 같게 유지
+const APP_VERSION = 'v23'; // sw.js의 VERSION과 같게 유지
 const CFG = window.APP_CONFIG || {};
 const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 const plugin = (n) => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n]) || null;
@@ -303,7 +303,7 @@ function makePainter(cv, ch, onDone) {
   const gl = document.createElement('canvas'), pl = document.createElement('canvas'), tmp = document.createElement('canvas'); // 글자, 칠한 자국, 합성용
   const G = 100, gm = document.createElement('canvas'), pm = document.createElement('canvas'); gm.width = gm.height = pm.width = pm.height = G; // 채점용 작은 판
   const gx = gm.getContext('2d', { willReadFrequently: true }), px2 = pm.getContext('2d', { willReadFrequently: true });
-  const trail = []; let ink = null, inkN = 0, cells = [], fit = { s: 1, x: 0, y: 0 };
+  const trail = []; let ink = null, inkN = 0, cells = [], comp = null, compN = [], fit = { s: 1, x: 0, y: 0 };
   const drawGlyph = (c, size, color) => { const x = c.getContext('2d'); x.clearRect(0, 0, size, size); x.save(); x.translate(fit.x * size, fit.y * size); x.scale(fit.s, fit.s); x.fillStyle = color; x.font = `${size * 0.9}px Jua, system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillText(ch, size / 2, size * 0.8); x.restore(); };
   function calibrate() { // 글자가 칸 가운데에 크게 오도록 위치·크기 맞춤
     const t = document.createElement('canvas'); t.width = t.height = 200; fit = { s: 1, x: 0, y: 0 }; drawGlyph(t, 200, '#000');
@@ -316,6 +316,8 @@ function makePainter(cv, ch, onDone) {
   function build() {
     calibrate(); drawGlyph(gm, G, '#000'); const d = gx.getImageData(0, 0, G, G).data; ink = new Uint8Array(G * G); inkN = 0; cells = [];
     for (let i = 0; i < G * G; i++) if (d[i * 4 + 3] > 110) { ink[i] = 1; inkN++; }
+    comp = new Int16Array(G * G).fill(-1); compN = []; // 떨어져 있는 덩어리(자음·모음 등)를 따로 센다
+    for (let i = 0; i < G * G; i++) { if (!ink[i] || comp[i] >= 0) continue; const id = compN.length, st = [i]; comp[i] = id; let n = 0; while (st.length) { const c = st.pop(); n++; const x = c % G, y = (c / G) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= G || Y >= G) continue; const j = Y * G + X; if (ink[j] && comp[j] < 0) { comp[j] = id; st.push(j); } } } compN.push(n); }
     for (let cy = 0; cy < 10; cy++) for (let cx = 0; cx < 10; cx++) { let n = 0; for (let y = 0; y < 10; y++) for (let x = 0; x < 10; x++) n += ink[(cy * 10 + y) * G + cx * 10 + x]; if (n >= 10) cells.push([cx, cy, n]); }
     drawGlyph(gl, gl.width, '#000'); px2.clearRect(0, 0, G, G); pl.getContext('2d').clearRect(0, 0, pl.width, pl.height);
   }
@@ -328,10 +330,11 @@ function makePainter(cv, ch, onDone) {
   }
   function coverage() {
     const d = px2.getImageData(0, 0, G, G).data; let c = 0; for (let i = 0; i < G * G; i++) if (ink[i] && d[i * 4 + 3] > 100) c++;
-    let bad = 0; for (const [cx, cy, n] of cells) { let h = 0; for (let y = 0; y < 10; y++) for (let x = 0; x < 10; x++) { const i = (cy * 10 + y) * G + cx * 10 + x; if (ink[i] && d[i * 4 + 3] > 100) h++; } if (h < n * 0.4) bad++; }
+    const hit = new Array(compN.length).fill(0); for (let i = 0; i < G * G; i++) if (ink[i] && d[i * 4 + 3] > 100) hit[comp[i]]++;
+    let bad = 0; compN.forEach((n, k) => { if (n >= 25 && hit[k] < n * 0.6) bad++; }); // 덩어리마다 60% 이상 칠해야 함
     return { cov: inkN ? c / inkN : 0, bad };
   }
-  function check(final) { const r = coverage(); cv.dataset.cov = r.cov.toFixed(2); if (!done && r.cov >= 0.77) { done = true; cv.dataset.done = '1'; burstAt(cv, 18, 120); onDone(); return r; } if (final && r.cov - lastCov > 0.04) { sfx.pop(); } if (final) lastCov = r.cov; return r; }
+  function check(final) { const r = coverage(); cv.dataset.cov = r.cov.toFixed(2); if (!done && r.cov >= 0.77 && r.bad === 0) { done = true; cv.dataset.done = '1'; burstAt(cv, 18, 120); onDone(); return r; } if (final && r.cov - lastCov > 0.04) { sfx.pop(); } if (final) lastCov = r.cov; return r; }
   function frame(now) {
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
     const t = tmp.getContext('2d'); // 안내 글자(연하게)
