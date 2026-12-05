@@ -1,7 +1,7 @@
 'use strict';
 /* 한글 친구 — 유아용 한글 익히기. 서버 없이 이 기기에만 저장합니다. */
 const KEY = 'hangulapp.v1';
-const APP_VERSION = 'v14'; // sw.js의 VERSION과 같게 유지
+const APP_VERSION = 'v15'; // sw.js의 VERSION과 같게 유지
 const CFG = window.APP_CONFIG || {};
 const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 const plugin = (n) => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n]) || null;
@@ -28,6 +28,7 @@ if (window.speechSynthesis) { pickVoice(); speechSynthesis.onvoiceschanged = pic
 const VOICE = { bunny: 1.2, bear: 0.9, chick: 1.25, cat: 1.15, dog: 1.0, panda: 0.95, fox: 1.1, frog: 1.05 };
 // 글자 이름은 천천히 또박또박(속도만 늦춤)
 const slowText = (s) => s; // 끊어 읽지 않고 이름 그대로, 속도만 늦춥니다
+let spkTok = 0;
 async function speak(text, who, slow) {
   if (slow) text = slowText(text);
   if (!S.sound || !text) return;
@@ -35,7 +36,8 @@ async function speak(text, who, slow) {
   const tts = NATIVE ? plugin('TextToSpeech') : null;
   if (tts) { try { await tts.stop(); await tts.speak({ text, lang: 'ko-KR', rate, pitch, volume: 1 }); } catch (e) { /* ignore */ } return; }
   if (!window.speechSynthesis) return;
-  speechSynthesis.cancel();
+  speechSynthesis.cancel(); if (speechSynthesis.paused) speechSynthesis.resume();
+  const my = ++spkTok; await new Promise((r) => setTimeout(r, 60)); if (my !== spkTok) return; // 안드로이드 크롬은 cancel 직후 바로 말하면 소리가 씹힐 때가 있음
   const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; u.rate = rate; u.pitch = pitch; if (koVoice) u.voice = koVoice;
   speechSynthesis.speak(u);
 }
@@ -253,7 +255,7 @@ function makeTracer(cv, strokes, onDone, o = {}) {
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     for (let n = 0; n < strokes.length; n++) {
       if (n < si) { path(strokes[n]); ctx.strokeStyle = '#2EC4B6'; ctx.lineWidth = px(13 * sc); ctx.stroke(); continue; }
-      path(strokes[n]); ctx.strokeStyle = n === si ? '#E4DFFF' : '#EFECFF'; ctx.lineWidth = px(15 * sc); ctx.stroke();
+      path(strokes[n]); ctx.strokeStyle = n === si ? '#E4DFFF' : '#EFECFF'; ctx.lineWidth = px((o.focus && n !== si ? 4 : 15) * sc); ctx.stroke();
       path(strokes[n]); ctx.setLineDash([px(2.2), px(3.6)]); ctx.strokeStyle = n === si ? '#8F80FF' : '#C9C2F5'; ctx.lineWidth = px(1.6); ctx.stroke(); ctx.setLineDash([]);
     }
     // 현재 획: 시작점 안내(통통 튀는 점)와 번호
@@ -354,7 +356,7 @@ function wwrite() {
     if (W.i < word.length) { sfx.pop(); setTimeout(wwrite, 700); return; }
     S.wrote[word] = 1; save(); addStars(2); celebrate(); setTimeout(() => speak(word), 1900);
     setTimeout(() => { stopTracer(); view = 'wlist'; W = null; render(); }, 3300);
-  }, { R: 10, sc: 0.72 });
+  }, { R: 10, sc: 0.66, focus: true });
   setTimeout(() => speak(ch), 250);
 }
 
@@ -490,6 +492,7 @@ $app.addEventListener('click', async (e) => {
   if (a === 'buddy') { S.buddy = t.dataset.id; save(); sfx.pick(t.dataset.id); const nm = (FRIENDS.find((f) => f.id === t.dataset.id) || {}).name; setTimeout(() => speak(nm, t.dataset.id), 800); friends(); const nt = document.querySelector('.fr:not(.lock) svg.mascot'); const el = [...document.querySelectorAll('.fr')].find((x) => x.dataset.id === t.dataset.id); if (el) { flash(el.querySelector('svg.mascot'), 'jump'); burstAt(el, 12, 90); } return; }
   if (a === 'wf') { wfilter = +t.dataset.k; sfx.pop(); return wlist(); }
   if (a === 'wword') { sfx.pop(); W = { w: WORDS[+t.dataset.i], i: 0 }; return go('wwrite'); }
+  if (a === 'say' && t.id === 'res') { flash(t, 'pop'); burstAt(t, 10, 80); }
   if (a === 'say') { speak(t.dataset.t, null, !!t.dataset.slow); sfx.pop(); const m = t.querySelector('svg.mascot') || t.closest('.fr')?.querySelector('svg.mascot'); if (m) flash(m, 'jump'); return; }
   if (a === 'pc') { sy.c = t.dataset.c; syll(); return popResult(); }
   if (a === 'pf') { sy.f = t.dataset.c; syll(); return popResult(); }
