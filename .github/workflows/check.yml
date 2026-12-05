@@ -1,0 +1,14 @@
+name: check
+on:
+  push:
+  pull_request:
+  schedule: [{ cron: '0 0 * * 1' }]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: 글자 모양 + 공개 content.json 검토
+        run: node tools/check.js https://ih0206lee-bit.github.io/hangulapp-data/content.json
