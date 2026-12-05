@@ -1,7 +1,7 @@
 'use strict';
 /* 한글 친구 — 유아용 한글 익히기. 서버 없이 이 기기에만 저장합니다. */
 const KEY = 'hangulapp.v1';
-const APP_VERSION = 'v24'; // sw.js의 VERSION과 같게 유지
+const APP_VERSION = 'v25'; // sw.js의 VERSION과 같게 유지
 const CFG = window.APP_CONFIG || {};
 const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 const plugin = (n) => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n]) || null;
@@ -298,12 +298,12 @@ function makeTracer(cv, strokes, onDone, o = {}) {
 
 /* ---------- 글자 색칠하며 따라 쓰기: 실제 글꼴 글자를 안내선으로 쓰고, 손가락으로 칠한 만큼 채워져요 ----------
    (자음·모음 조합이 어떤 글자든 글꼴 모양 그대로라서 비율이 틀어지지 않아요) */
-function makePainter(cv, ch, onDone) {
+function makePainter(cv, ch, onDone, onState) {
   const ctx = cv.getContext('2d'); let W = 0, dpr = 1, raf = 0, drawing = false, done = false, last = null, lastCov = 0, idle = performance.now();
   const gl = document.createElement('canvas'), pl = document.createElement('canvas'), tmp = document.createElement('canvas'); // 글자, 칠한 자국, 합성용
   const G = 100, gm = document.createElement('canvas'), pm = document.createElement('canvas'); gm.width = gm.height = pm.width = pm.height = G; // 채점용 작은 판
   const gx = gm.getContext('2d', { willReadFrequently: true }), px2 = pm.getContext('2d', { willReadFrequently: true });
-  const trail = []; let ink = null, inkN = 0, cells = [], comp = null, compN = [], reg = null, regN = [], fit = { s: 1, x: 0, y: 0 };
+  let mvN = 0; const trail = []; let ink = null, inkN = 0, cells = [], comp = null, compN = [], reg = null, regN = [], regNames = [], fit = { s: 1, x: 0, y: 0 };
   const drawGlyph = (c, size, color) => { const x = c.getContext('2d'); x.clearRect(0, 0, size, size); x.fillStyle = color; x.font = `${size * 0.95}px Jua, system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillText(ch, size * 0.495, size * 0.79); };
   function regions() { // 글자의 각 칸을 가장 가까운 자음·모음·받침 조각에 배정(구역별로 따로 채점)
     reg = null; regN = []; let ps = null; try { ps = typeof syllPieces === 'function' ? syllPieces(ch) : null; } catch (e) { ps = null; }
@@ -311,7 +311,7 @@ function makePainter(cv, ch, onDone) {
     const groups = {}; for (const p of ps) { const g = p.role[0]; (groups[g] = groups[g] || []).push(...p.strokes); }
     const names = Object.keys(groups), segs = names.map((g) => { const a = []; for (const st of groups[g]) for (let i = 1; i < st.length; i++) a.push([st[i - 1][0], st[i - 1][1], st[i][0], st[i][1]]); return a; });
     const dist = (px, py, [x0, y0, x1, y1]) => { const dx = x1 - x0, dy = y1 - y0, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / l)) : 0; return Math.hypot(px - (x0 + dx * t), py - (y0 + dy * t)); };
-    reg = new Int8Array(G * G).fill(-1); regN = names.map(() => 0);
+    regNames = names; reg = new Int8Array(G * G).fill(-1); regN = names.map(() => 0);
     for (let i = 0; i < G * G; i++) { if (!ink[i]) continue; const x = i % G + 0.5, y = ((i / G) | 0) + 0.5; let best = 0, bd = 1e9; segs.forEach((sg, k) => { let m = 1e9; for (const q of sg) { const d = dist(x, y, q); if (d < m) m = d; } if (m < bd) { bd = m; best = k; } }); reg[i] = best; regN[best]++; }
   }
   function build() {
@@ -333,6 +333,7 @@ function makePainter(cv, ch, onDone) {
   function coverage() {
     const d = px2.getImageData(0, 0, G, G).data; let c = 0; for (let i = 0; i < G * G; i++) if (ink[i] && d[i * 4 + 3] > 100) c++;
     const R = reg || comp, N = reg ? regN : compN, hit = new Array(N.length).fill(0); for (let i = 0; i < G * G; i++) if (ink[i] && d[i * 4 + 3] > 100) hit[R[i]]++;
+    if (onState && reg) onState(regNames.map((g, k) => ({ g, ok: !(regN[k] >= 25 && hit[k] < regN[k] * 0.6), p: regN[k] ? hit[k] / regN[k] : 1 })));
     let bad = 0; N.forEach((n, k) => { if (n >= 25 && hit[k] < n * 0.6) bad++; }); // 자음·모음·받침(또는 떨어진 덩어리)마다 60% 이상 칠해야 함
     return { cov: inkN ? c / inkN : 0, bad };
   }
@@ -354,7 +355,7 @@ function makePainter(cv, ch, onDone) {
     raf = requestAnimationFrame(frame);
   }
   function down(e) { if (done) return; e.preventDefault(); cv.setPointerCapture(e.pointerId); drawing = true; idle = performance.now(); last = toBox(e); stroke(last, last); trail.push({ pts: [last], t: 0 }); }
-  function mv(e) { if (!drawing || done) return; e.preventDefault(); const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; for (const ev of (evs.length ? evs : [e])) { const b = toBox(ev); stroke(last, b); last = b; if (trail.length) trail[trail.length - 1].pts.push(b); } idle = performance.now(); }
+  function mv(e) { if (!drawing || done) return; e.preventDefault(); const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; for (const ev of (evs.length ? evs : [e])) { const b = toBox(ev); stroke(last, b); last = b; if (trail.length) trail[trail.length - 1].pts.push(b); } idle = performance.now(); if ((++mvN) % 6 === 0) coverage(); }
   function up() { if (!drawing) return; drawing = false; idle = performance.now(); if (trail.length) trail[trail.length - 1].t = performance.now(); check(true); }
   cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.__ink = () => ink; cv.__reg = () => reg; // 시험용
@@ -376,14 +377,16 @@ function wwrite() {
   shell(topbar(backBtn('wlist'), '단어 쓰기') + `<main class="letter wword">
     <button class="wpic" data-act="say" data-t="${esc(word)}"><span class="em">${W.w[1]}</span>${ic('speaker', 22)}</button>
     <div class="syl-row">${[...word].map((c, k) => `<span class="sy ${k < W.i ? 'ok' : k === W.i ? 'cur' : ''}">${k < W.i ? c : k === W.i ? '' : '·'}</span>`).join('')}</div>
-    <div class="stage"><canvas id="cv" aria-label="글자 따라 쓰기 칸"></canvas></div></main>`, false);
+    <div class="stage"><canvas id="cv" aria-label="글자 따라 쓰기 칸"></canvas></div><div class="parts" id="parts"></div><small class="ver">${APP_VERSION}</small></main>`, false);
   stopTracer(); const cv = document.getElementById('cv');
+  const NAME = { C: '자음', V: '모음', F: '받침' };
+  const showParts = (st) => { const el = document.getElementById('parts'); if (el) el.innerHTML = st.map((x) => `<span class="${x.ok ? 'ok' : ''}">${NAME[x.g] || x.g} ${x.ok ? '✓' : Math.round(x.p * 100) + '%'}</span>`).join(''); };
   tracer = makePainter(cv, ch, () => {
     burstAt(cv, 14, 110); flash(cv.parentElement, 'glowc'); W.i++;
     if (W.i < word.length) { sfx.pop(); setTimeout(wwrite, 700); return; }
     S.wrote[word] = 1; save(); addStars(2); celebrate(); setTimeout(() => speak(word), 1900);
     setTimeout(() => { stopTracer(); view = 'wlist'; W = null; render(); }, 3300);
-  });
+  }, showParts);
   setTimeout(() => speak(ch), 250);
 }
 
