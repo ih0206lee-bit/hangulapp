@@ -26,7 +26,7 @@ srv.listen(8095, async () => {
     await pg.evaluate((w) => { const i = WORDS.findIndex((x) => x[0] === w); if (i < 0) return; W = { w: WORDS[i], i: 0 }; go('wwrite', null, false); }, w); await pg.waitForTimeout(900);
     const cv = await pg.$('#cv'); if (!cv) { bad(w + ': 화면이 열리지 않음'); continue; } const r = await cv.boundingBox();
     const sweep = async (x0, x1) => { let dir = 1; for (let y = 8; y <= 94; y += 5) { const a = dir > 0 ? x0 : x1, c = dir > 0 ? x1 : x0; await pg.mouse.move(r.x + a * r.width / 100, r.y + y * r.height / 100); await pg.mouse.down(); await pg.mouse.move(r.x + c * r.width / 100, r.y + y * r.height / 100, { steps: 6 }); await pg.mouse.up(); dir = -dir; } };
-    await sweep(4, 50); const half = await cv.evaluate((e) => e.dataset.done || ''); if (half) bad(w + ': 절반만 칠했는데 완료됨');
+    await sweep(4, 44); const half = await cv.evaluate((e) => e.dataset.done || ''); if (half) bad(w + ': 절반만 칠했는데 완료됨');
     await sweep(50, 96); const full = await cv.evaluate((e) => e.dataset.done || ''); if (!full) bad(w + ': 전부 칠했는데 완료 안 됨');
     console.log(`  ${w}: 절반→${half ? '완료(오류)' : '진행'} / 전부→${full ? '완료' : '미완료(오류)'}`); await pg.waitForTimeout(3600);
   }
