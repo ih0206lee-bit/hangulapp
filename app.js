@@ -1,7 +1,7 @@
 'use strict';
 /* 한글 친구 — 유아용 한글 익히기. 서버 없이 이 기기에만 저장합니다. */
 const KEY = 'hangulapp.v1';
-const APP_VERSION = 'v36'; // sw.js의 VERSION과 같게 유지
+const APP_VERSION = 'v37'; // sw.js의 VERSION과 같게 유지
 const CFG = window.APP_CONFIG || {};
 const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 const plugin = (n) => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n]) || null;
@@ -605,9 +605,11 @@ const okPt = (p) => Array.isArray(p) && p.length === 2 && p.every((n) => typeof 
 const okStrokes = (s) => Array.isArray(s) && s.length > 0 && s.length <= 8 && s.every((st) => Array.isArray(st) && st.length >= 2 && st.length <= 80 && st.every(okPt));
 const str = (v, n = 20) => typeof v === 'string' && v.length > 0 && v.length <= n;
 const color = (v) => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v);
+// 받침 규칙 때문에 글자 그대로 읽으면 어색한 자음 이름은 앱에 들어 있는 발음을 씁니다(원격 내용에 say가 없어도).
+const PRON = Object.fromEntries(CONS.filter((c) => c.say).map((c) => [c.c, c.say]));
 function cleanContent(c) {
   if (!c || c.schema !== 1) return null;
-  const cons = (c.consonants || []).filter((x) => str(x.c, 1) && CHO.includes(x.c) && str(x.name, 6) && str(x.word, 10) && str(x.emoji, 8) && okStrokes(x.strokes) && !jamoIssues(x.strokes).length).map((x) => ({ c: x.c, name: x.name, ex: [x.word, x.emoji], strokes: x.strokes }));
+  const cons = (c.consonants || []).filter((x) => str(x.c, 1) && CHO.includes(x.c) && str(x.name, 6) && str(x.word, 10) && str(x.emoji, 8) && okStrokes(x.strokes) && !jamoIssues(x.strokes).length).map((x) => ({ c: x.c, name: x.name, say: (str(x.say, 6) && x.say) || PRON[x.c], ex: [x.word, x.emoji], strokes: x.strokes }));
   const vows = (c.vowels || []).filter((x) => str(x.c, 1) && JUNG.includes(x.c) && str(x.say, 6) && str(x.word, 10) && str(x.emoji, 8) && okStrokes(x.strokes) && !jamoIssues(x.strokes).length).map((x) => ({ c: x.c, name: x.say, say: x.say, ex: [x.word, x.emoji], strokes: x.strokes }));
   const words = (c.words || []).filter((x) => str(x.w, 10) && str(x.emoji, 8) && (x.tier === 1 || x.tier === 2)).map((x) => [x.w, x.emoji, x.tier]);
   const friends = (c.friends || []).filter((x) => /^[a-z]{2,12}$/.test(x.id || '') && str(x.name, 8) && Number.isFinite(x.need) && x.need >= 0).map((x) => ({ id: x.id, name: x.name, need: x.need, face: color(x.face) ? x.face : null, bg: color(x.bg) ? x.bg : null, voice: x.voice >= 0.5 && x.voice <= 2 ? x.voice : null }));
