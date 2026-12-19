@@ -1,0 +1,104 @@
+{
+ "title": "🏰 용사 마을 지키기",
+ "background": "",
+ "map": {
+  "grass": "#5f8f3e",
+  "grass2": "#6a9a47",
+  "path": "#cdaa72",
+  "pathEdge": "#a98652",
+  "castle": "🏰",
+  "spawn": "🕳️",
+  "deco": [
+   "🌲",
+   "🌳",
+   "🪨",
+   "🌼",
+   "🍄"
+  ]
+ },
+ "jobs": {
+  "warrior": {
+   "name": "기사",
+   "sprite": "img:art/hero_warrior.svg",
+   "weapon": "검",
+   "armor": "갑옷",
+   "fx": "💥"
+  },
+  "archer": {
+   "name": "궁수",
+   "sprite": "img:art/hero_archer.svg",
+   "weapon": "활",
+   "armor": "망토",
+   "fx": "🏹"
+  },
+  "mage": {
+   "name": "마법사",
+   "sprite": "img:art/hero_mage.svg",
+   "weapon": "지팡이",
+   "armor": "로브",
+   "fx": "🔥"
+  },
+  "healer": {
+   "name": "치유사",
+   "sprite": "img:art/hero_healer.svg",
+   "weapon": "치유봉",
+   "armor": "팔찌",
+   "fx": "💚"
+  }
+ },
+ "fx": {
+  "trap": "🪤",
+  "hit": "💥",
+  "block": "🛡️",
+  "heal": "💚"
+ },
+ "messages": {
+  "win": "🎉 대마왕을 물리쳤다! 마을이 평화로워졌어요!",
+  "lose": "😢 마을이 무너졌어요... 다시 도전해볼까요?"
+ },
+ "stages": [
+  "늑대 숲",
+  "유령 묘지",
+  "거인 언덕",
+  "마녀의 탑",
+  "용의 성"
+ ],
+ "enemies": {
+  "wolf_boss": {
+   "name": "늑대 우두머리",
+   "sprite": "img:art/mon_wolf_boss.svg"
+  },
+  "wolf": {
+   "name": "새끼 늑대",
+   "sprite": "img:art/mon_wolf.svg"
+  },
+  "skel_king": {
+   "name": "해골 왕",
+   "sprite": "img:art/mon_skel_king.svg"
+  },
+  "skel": {
+   "name": "해골 병사",
+   "sprite": "img:art/mon_skel.svg"
+  },
+  "rock_giant": {
+   "name": "바위 거인",
+   "sprite": "img:art/mon_rock_giant.svg"
+  },
+  "rock": {
+   "name": "돌덩이",
+   "sprite": "img:art/mon_rock.svg"
+  },
+  "witch": {
+   "name": "마녀",
+   "sprite": "img:art/mon_witch.svg"
+  },
+  "bat": {
+   "name": "박쥐",
+   "sprite": "img:art/mon_bat.svg"
+  },
+  "dragon": {
+   "name": "대마왕 용",
+   "sprite": "img:art/mon_dragon.svg"
+  }
+ }
+}

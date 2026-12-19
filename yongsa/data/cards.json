@@ -1,0 +1,667 @@
+{
+ "handSize": 4,
+ "jobs": {
+  "warrior": {
+   "hp": 24,
+   "melee": true,
+   "deck": [
+    "w_slash",
+    "w_slash",
+    "w_guard",
+    "w_guard",
+    "w_taunt",
+    "w_taunt",
+    "w_smash",
+    "w_smash",
+    "w_sweep",
+    "w_sweep",
+    "w_big",
+    "w_big"
+   ],
+   "pool": [
+    "w_big",
+    "w_fort",
+    "w_rush",
+    "w_bash"
+   ]
+  },
+  "archer": {
+   "hp": 18,
+   "deck": [
+    "a_quick",
+    "a_quick",
+    "a_snipe",
+    "a_snipe",
+    "a_rain",
+    "a_rain",
+    "a_roll",
+    "a_roll",
+    "a_weak",
+    "a_weak",
+    "a_multi",
+    "a_multi"
+   ],
+   "pool": [
+    "a_weak",
+    "a_multi",
+    "a_net",
+    "a_fire"
+   ]
+  },
+  "mage": {
+   "hp": 14,
+   "deck": [
+    "m_fire",
+    "m_fire",
+    "m_bolt",
+    "m_bolt",
+    "m_ice",
+    "m_ice",
+    "m_boom",
+    "m_boom",
+    "m_ward",
+    "m_ward",
+    "m_rain",
+    "m_rain"
+   ],
+   "pool": [
+    "m_nova",
+    "m_chain",
+    "m_glacier",
+    "m_drain"
+   ]
+  },
+  "healer": {
+   "hp": 18,
+   "deck": [
+    "h_heal",
+    "h_heal",
+    "h_bless",
+    "h_bless",
+    "h_ray",
+    "h_ray",
+    "h_mass",
+    "h_mass",
+    "h_holy",
+    "h_holy",
+    "h_wall",
+    "h_wall"
+   ],
+   "pool": [
+    "h_holy",
+    "h_wall",
+    "h_pray",
+    "h_smite"
+   ]
+  }
+ },
+ "cards": {
+  "w_slash": {
+   "name": "베기",
+   "cost": 1,
+   "fx": [
+    {
+     "t": "dmg",
+     "v": 4,
+     "to": "enemy"
+    }
+   ]
+  },
+  "w_guard": {
+   "name": "방패막기",
+   "cost": 1,
+   "fx": [
+    {
+     "t": "shield",
+     "v": 5,
+     "to": "self"
+    }
+   ]
+  },
+  "w_taunt": {
+   "name": "도발",
+   "cost": 1,
+   "fx": [
+    {
+     "t": "taunt",
+     "to": "self"
+    },
+    {
+     "t": "shield",
+     "v": 3,
+     "to": "self"
+    }
+   ]
+  },
+  "w_smash": {
+   "name": "강타",
+   "cost": 2,
+   "fx": [
+    {
+     "t": "dmg",
+     "v": 9,
+     "to": "enemy"
+    }
+   ]
+  },
+  "w_sweep": {
+   "name": "휩쓸기",
+   "cost": 2,
+   "fx": [
+    {
+     "t": "dmg",
+     "v": 4,
+     "to": "all"
+    }
+   ]
+  },
+  "w_big": {
+   "name": "대검 일격",
+   "cost": 4,
+   "fx": [
+    {
+     "t": "dmg",
+     "v": 15,
+     "to": "enemy"
+    }
+   ]
+  },
+  "w_fort": {
+   "name": "철벽",
+   "cost": 2,
+   "fx": [
+    {
+     "t": "shield",
+     "v": 10,
+     "to": "self"
+    },
+    {
+     "t": "taunt",
+     "to": "self"
+    }
+   ]
+  },
+  "w_rush": {
+   "name": "돌격",
+   "cost": 1,
+   "fx": [
+    {
+     "t": "dmg",
+     "v": 3,
+     "to": "enemy"
+    },
+    {
+     "t": "freeze",
+     "v": 1,
+     "to": "enemy"
+    }
+   ]
+  },
+  "w_bash": {
+   "name": "방패 강타",
+   "cost": 2,
+   "fx": [
+    {
+     "t": "dmg",
+     "v": 6,
+     "to": "enemy"
+    },
+    {
+     "t": "shield",
+     "v": 6,
+     "to": "self"
+    }
+   ]
+  },
+  "a_quick": {
+   "name": "속사",
+   "cost": 1,
+   "fx": [
+    {
+     "t": "dmg",
+     "v": 3,
+     "to": "enemy"
+    }
+   ]
+  },
+  "a_snipe": {
+   "name": "저격",
+   "cost": 2,
+   "fx": [
+    {
+     "t": "dmg",
+     "v": 8,
+     "to": "enemy"
+    }
+   ]
+  },
+  "a_rain": {
+   "name": "화살비",
+   "cost": 2,
+   "fx": [
+    {
+     "t": "dmg",
+     "v": 3,
+     "to": "all"
+    }
+   ]
+  },
+  "a_roll": {
+   "name": "구르기",
+   "cost": 1,
+   "fx": [
+    {
+     "t": "shield",
+     "v": 3,
+     "to": "self"
+    },
+    {
+     "t": "draw",
+     "v": 2,
+     "to": "self"
+    }
+   ]
+  },
+  "a_weak": {
+   "name": "약점 사격",
+   "cost": 1,
+   "fx": [
+    {
+     "t": "dmg",
+     "v": 6,
+     "to": "enemy"
+    }
+   ]
+  },
+  "a_multi": {
+   "name": "삼연사",
+   "cost": 3,
+   "fx": [
+    {
+     "t": "dmg",
+     "v": 11,
+     "to": "enemy"
+    }
+   ]
+  },
+  "a_net": {
+   "name": "그물",
+   "cost": 1,
+   "fx": [
+    {
+     "t": "dmg",
+     "v": 2,
+     "to": "enemy"
+    },
+    {
+     "t": "freeze",
+     "v": 2,
+     "to": "enemy"
+    }
+   ]
+  },
+  "a_fire": {
+   "name": "불화살",
+   "cost": 1,
+   "fx": [
+    {
+     "t": "dmg",
+     "v": 3,
+     "to": "enemy"
+    },
+    {
+     "t": "burn",
+     "v": 3,
+     "to": "enemy"
+    }
+   ]
+  },
+  "m_fire": {
+   "name": "불꽃",
+   "cost": 1,
+   "fx": [
+    {
+     "t": "dmg",
+     "v": 3,
+     "to": "enemy"
+    },
+    {
+     "t": "burn",
+     "v": 2,
+     "to": "enemy"
+    }
+   ]
+  },
+  "m_bolt": {
+   "name": "번개",
+   "cost": 2,
+   "fx": [
+    {
+     "t": "dmg",
+     "v": 8,
+     "to": "enemy"
+    }
+   ]
+  },
+  "m_ice": {
+   "name": "얼음 화살",
+   "cost": 1,
+   "fx": [
+    {
+     "t": "dmg",
+     "v": 2,
+     "to": "enemy"
+    },
+    {
+     "t": "freeze",
+     "v": 2,
+     "to": "enemy"
+    }
+   ]
+  },
+  "m_boom": {
+   "name": "폭발",
+   "cost": 4,
+   "fx": [
+    {
+     "t": "dmg",
+     "v": 6,
+     "to": "all"
+    }
+   ]
+  },
+  "m_ward": {
+   "name": "마법 방패",
+   "cost": 1,
+   "fx": [
+    {
+     "t": "shield",
+     "v": 4,
+     "to": "self"
+    }
+   ]
+  },
+  "m_rain": {
+   "name": "불꽃비",
+   "cost": 2,
+   "fx": [
+    {
+     "t": "dmg",
+     "v": 3,
+     "to": "all"
+    },
+    {
+     "t": "burn",
+     "v": 2,
+     "to": "all"
+    }
+   ]
+  },
+  "m_nova": {
+   "name": "별빛 폭발",
+   "cost": 5,
+   "fx": [
+    {
+     "t": "dmg",
+     "v": 8,
+     "to": "all"
+    }
+   ]
+  },
+  "m_chain": {
+   "name": "연쇄 번개",
+   "cost": 2,
+   "fx": [
+    {
+     "t": "dmg",
+     "v": 5,
+     "to": "all"
+    }
+   ]
+  },
+  "m_glacier": {
+   "name": "빙하",
+   "cost": 3,
+   "fx": [
+    {
+     "t": "freeze",
+     "v": 2,
+     "to": "all"
+    },
+    {
+     "t": "dmg",
+     "v": 2,
+     "to": "all"
+    }
+   ]
+  },
+  "m_drain": {
+   "name": "마력 흡수",
+   "cost": 1,
+   "fx": [
+    {
+     "t": "dmg",
+     "v": 4,
+     "to": "enemy"
+    },
+    {
+     "t": "heal",
+     "v": 3,
+     "to": "self"
+    }
+   ]
+  },
+  "h_heal": {
+   "name": "치료",
+   "cost": 1,
+   "fx": [
+    {
+     "t": "heal",
+     "v": 6,
+     "to": "ally"
+    }
+   ]
+  },
+  "h_bless": {
+   "name": "축복",
+   "cost": 1,
+   "fx": [
+    {
+     "t": "shield",
+     "v": 5,
+     "to": "ally"
+    }
+   ]
+  },
+  "h_ray": {
+   "name": "빛줄기",
+   "cost": 1,
+   "fx": [
+    {
+     "t": "dmg",
+     "v": 3,
+     "to": "enemy"
+    }
+   ]
+  },
+  "h_mass": {
+   "name": "대치유",
+   "cost": 2,
+   "fx": [
+    {
+     "t": "heal",
+     "v": 5,
+     "to": "allies"
+    }
+   ]
+  },
+  "h_holy": {
+   "name": "성스러운 빛",
+   "cost": 3,
+   "fx": [
+    {
+     "t": "dmg",
+     "v": 7,
+     "to": "enemy"
+    },
+    {
+     "t": "heal",
+     "v": 3,
+     "to": "allies"
+    }
+   ]
+  },
+  "h_wall": {
+   "name": "빛의 장벽",
+   "cost": 2,
+   "fx": [
+    {
+     "t": "shield",
+     "v": 6,
+     "to": "allies"
+    }
+   ]
+  },
+  "h_pray": {
+   "name": "기도",
+   "cost": 1,
+   "fx": [
+    {
+     "t": "shield",
+     "v": 3,
+     "to": "allies"
+    }
+   ]
+  },
+  "h_smite": {
+   "name": "심판",
+   "cost": 2,
+   "fx": [
+    {
+     "t": "dmg",
+     "v": 9,
+     "to": "enemy"
+    }
+   ]
+  }
+ },
+ "combos": [
+  {
+   "id": "wa",
+   "jobs": [
+    "warrior",
+    "archer"
+   ],
+   "name": "연계 사격",
+   "fx": [
+    {
+     "t": "dmg",
+     "v": 8,
+     "to": "enemy"
+    }
+   ]
+  },
+  {
+   "id": "wm",
+   "jobs": [
+    "warrior",
+    "mage"
+   ],
+   "name": "불꽃 검",
+   "fx": [
+    {
+     "t": "dmg",
+     "v": 6,
+     "to": "enemy"
+    },
+    {
+     "t": "burn",
+     "v": 3,
+     "to": "enemy"
+    }
+   ]
+  },
+  {
+   "id": "wh",
+   "jobs": [
+    "warrior",
+    "healer"
+   ],
+   "name": "수호의 맹세",
+   "fx": [
+    {
+     "t": "shield",
+     "v": 6,
+     "to": "allies"
+    }
+   ]
+  },
+  {
+   "id": "am",
+   "jobs": [
+    "archer",
+    "mage"
+   ],
+   "name": "불화살 폭풍",
+   "fx": [
+    {
+     "t": "dmg",
+     "v": 5,
+     "to": "all"
+    },
+    {
+     "t": "burn",
+     "v": 2,
+     "to": "all"
+    }
+   ]
+  },
+  {
+   "id": "ah",
+   "jobs": [
+    "archer",
+    "healer"
+   ],
+   "name": "응급 지원",
+   "fx": [
+    {
+     "t": "dmg",
+     "v": 5,
+     "to": "enemy"
+    },
+    {
+     "t": "heal",
+     "v": 4,
+     "to": "allies"
+    }
+   ]
+  },
+  {
+   "id": "mh",
+   "jobs": [
+    "mage",
+    "healer"
+   ],
+   "name": "빛의 폭발",
+   "fx": [
+    {
+     "t": "dmg",
+     "v": 4,
+     "to": "all"
+    },
+    {
+     "t": "heal",
+     "v": 4,
+     "to": "allies"
+    }
+   ]
+  }
+ ],
+ "energyStart": 1,
+ "energyEvery": 2,
+ "energyMax": 5,
+ "energyBank": 8,
+ "comboCost": 2,
+ "drawPerTurn": 2,
+ "handMax": 8
+}

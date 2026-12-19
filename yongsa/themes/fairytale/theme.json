@@ -1,0 +1,104 @@
+{
+ "title": "🏯 동화나라 지킴이",
+ "background": "",
+ "map": {
+  "grass": "#8fd16f",
+  "grass2": "#9bdc7a",
+  "path": "#ffd9a0",
+  "pathEdge": "#e8b36a",
+  "castle": "🏯",
+  "spawn": "🌈",
+  "deco": [
+   "🌷",
+   "🌸",
+   "🍭",
+   "🦋",
+   "🍄"
+  ]
+ },
+ "jobs": {
+  "warrior": {
+   "name": "왕자님",
+   "sprite": "img:art/hero_warrior.svg",
+   "weapon": "보검",
+   "armor": "왕관",
+   "fx": "💥"
+  },
+  "archer": {
+   "name": "요정 궁수",
+   "sprite": "img:art/hero_archer.svg",
+   "weapon": "꽃 활",
+   "armor": "날개",
+   "fx": "🏹"
+  },
+  "mage": {
+   "name": "마녀 마법사",
+   "sprite": "img:art/hero_mage.svg",
+   "weapon": "마법 빗자루",
+   "armor": "망토",
+   "fx": "✨"
+  },
+  "healer": {
+   "name": "공주님",
+   "sprite": "img:art/hero_healer.svg",
+   "weapon": "마법 지팡이",
+   "armor": "드레스",
+   "fx": "💖"
+  }
+ },
+ "fx": {
+  "trap": "🍯",
+  "hit": "💢",
+  "block": "✨",
+  "heal": "💖"
+ },
+ "messages": {
+  "win": "🎉 심술 용을 물리쳤어요! 동화나라에 평화가!",
+  "lose": "😢 동화나라가 위험해요... 다시 해볼까요?"
+ },
+ "stages": [
+  "늑대 숲",
+  "유령의 집",
+  "거인 언덕",
+  "마녀의 오두막",
+  "용의 성"
+ ],
+ "enemies": {
+  "wolf_boss": {
+   "name": "큰 나쁜 늑대",
+   "sprite": "img:art/mon_wolf_boss.svg"
+  },
+  "wolf": {
+   "name": "아기 늑대",
+   "sprite": "img:art/mon_wolf.svg"
+  },
+  "skel_king": {
+   "name": "유령 왕",
+   "sprite": "img:art/mon_skel_king.svg"
+  },
+  "skel": {
+   "name": "꼬마 유령",
+   "sprite": "img:art/mon_skel.svg"
+  },
+  "rock_giant": {
+   "name": "심술 거인",
+   "sprite": "img:art/mon_rock_giant.svg"
+  },
+  "rock": {
+   "name": "돌멩이 요정",
+   "sprite": "img:art/mon_rock.svg"
+  },
+  "witch": {
+   "name": "마녀",
+   "sprite": "img:art/mon_witch.svg"
+  },
+  "bat": {
+   "name": "박쥐",
+   "sprite": "img:art/mon_bat.svg"
+  },
+  "dragon": {
+   "name": "심술 용",
+   "sprite": "img:art/mon_dragon.svg"
+  }
+ }
+}

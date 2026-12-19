@@ -1,0 +1,190 @@
+{
+ "maxEnemies": 4,
+ "enemies": {
+  "wolf_boss": {
+   "hp": 51,
+   "pattern": [
+    {
+     "t": "attack",
+     "v": 7
+    },
+    {
+     "t": "rage",
+     "v": 1
+    },
+    {
+     "t": "attack",
+     "v": 8
+    },
+    {
+     "t": "summon",
+     "id": "wolf"
+    }
+   ]
+  },
+  "wolf": {
+   "hp": 13,
+   "pattern": [
+    {
+     "t": "attack",
+     "v": 4
+    },
+    {
+     "t": "attack",
+     "v": 6
+    }
+   ]
+  },
+  "skel_king": {
+   "hp": 61,
+   "revive": 14,
+   "pattern": [
+    {
+     "t": "attack",
+     "v": 8
+    },
+    {
+     "t": "curse"
+    },
+    {
+     "t": "attack",
+     "v": 10
+    },
+    {
+     "t": "summon",
+     "id": "skel"
+    }
+   ]
+  },
+  "skel": {
+   "hp": 16,
+   "pattern": [
+    {
+     "t": "attack",
+     "v": 6
+    },
+    {
+     "t": "shield",
+     "v": 5
+    }
+   ]
+  },
+  "rock_giant": {
+   "hp": 80,
+   "pattern": [
+    {
+     "t": "shield",
+     "v": 10
+    },
+    {
+     "t": "attack",
+     "v": 15
+    },
+    {
+     "t": "attack",
+     "v": 8
+    }
+   ]
+  },
+  "rock": {
+   "hp": 19,
+   "pattern": [
+    {
+     "t": "shield",
+     "v": 4
+    },
+    {
+     "t": "attack",
+     "v": 7
+    }
+   ]
+  },
+  "witch": {
+   "hp": 67,
+   "pattern": [
+    {
+     "t": "curse"
+    },
+    {
+     "t": "aoe",
+     "v": 6
+    },
+    {
+     "t": "attack",
+     "v": 11
+    },
+    {
+     "t": "summon",
+     "id": "bat"
+    }
+   ]
+  },
+  "bat": {
+   "hp": 11,
+   "pattern": [
+    {
+     "t": "attack",
+     "v": 4
+    },
+    {
+     "t": "attack",
+     "v": 6
+    }
+   ]
+  },
+  "dragon": {
+   "hp": 96,
+   "pattern": [
+    {
+     "t": "attack",
+     "v": 11
+    },
+    {
+     "t": "aoe",
+     "v": 7
+    },
+    {
+     "t": "shield",
+     "v": 8
+    },
+    {
+     "t": "attack",
+     "v": 15
+    }
+   ]
+  }
+ },
+ "stages": [
+  {
+   "boss": "wolf_boss",
+   "minions": [
+    "wolf",
+    "wolf"
+   ]
+  },
+  {
+   "boss": "skel_king",
+   "minions": [
+    "skel",
+    "skel"
+   ]
+  },
+  {
+   "boss": "rock_giant",
+   "minions": [
+    "rock"
+   ]
+  },
+  {
+   "boss": "witch",
+   "minions": [
+    "bat",
+    "bat"
+   ]
+  },
+  {
+   "boss": "dragon",
+   "minions": []
+  }
+ ]
+}

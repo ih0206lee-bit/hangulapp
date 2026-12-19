@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#1a1a2e">
+<title>용사 마을 지키기</title>
+<link rel="stylesheet" href="css/base.css">
+<link id="theme-css" rel="stylesheet" href="">
+</head>
+<body>
+<div id="bg" class="bg"></div>
+<main class="app">
+
+  <section id="setup" class="screen">
+    <header class="top"><h1 id="title">용사 마을 지키기</h1><select id="theme-select" aria-label="테마"></select></header>
+    <div class="panel">
+      <h2>모험을 떠날 용사들</h2>
+      <p class="note">📱 화면 하나를 돌려가며 함께 해요. 카드를 내면 다음 용사에게 넘겨줘요!</p>
+      <div id="party"></div>
+      <button id="start" class="big">⚔️ 모험 시작!</button>
+    </div>
+  </section>
+
+  <section id="game" class="screen hidden">
+    <div class="hud">
+      <span id="hud-stage"></span><span id="hud-turn"></span>
+      <span><button id="btn-sound" class="mini">🔊</button> <button id="btn-menu" class="mini">☰</button></span>
+    </div>
+    <div class="board-wrap"><canvas id="board"></canvas></div>
+    <div id="msg" class="msg"></div>
+    <div class="row">
+      <div id="tabs" class="tabs"></div>
+      <button id="btn-end" class="endbtn">▶<br>턴 끝</button>
+    </div>
+    <div id="hand" class="hand"></div>
+  </section>
+
+  <section id="upgrade" class="screen hidden">
+    <div class="panel">
+      <h2 id="up-title">스테이지 클리어! 새 카드를 골라요</h2>
+      <div id="up-list"></div>
+      <button id="up-next" class="big" disabled>다음 스테이지 ▶</button>
+    </div>
+  </section>
+
+  <section id="end" class="screen hidden">
+    <div class="panel center">
+      <h2 id="end-title"></h2><p id="end-text"></p>
+      <button id="again" class="big">🔁 처음으로</button>
+    </div>
+  </section>
+</main>
+
+<div id="modal" class="modal hidden"><div id="modal-card" class="card"></div></div>
+
+<script src="js/theme.js"></script>
+<script src="js/quiz.js"></script>
+<script src="js/sfx.js"></script>
+<script src="js/render.js"></script>
+<script src="js/game.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
