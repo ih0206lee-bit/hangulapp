@@ -2,7 +2,7 @@
 const Quiz = {
   decks: {},
   async load(level){
-    if (!this.decks[level]) this.decks[level] = await (await fetch(`data/quiz/${level}.json`)).json();
+    if (!this.decks[level]) this.decks[level] = await getJSON(`data/quiz/${level}.json`);
     return this.decks[level];
   },
   shuffle(a){ a = a.slice(); for (let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; },
