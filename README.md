@@ -4,7 +4,7 @@
 
 - 순수 HTML/CSS/JS(PWA). 서버 없음, 기록은 기기 안(localStorage)에만 저장. 광고·추적 없음.
 - 따라 쓰기: 획마다 정해 둔 경로(`content.json`/`data.js`의 `strokes`, 0~100 상자 좌표)를 순서대로 지나가면 통과. 손글씨 인식 AI 없음.
-- 소리: 우선 기기의 한국어 TTS. 나중에 녹음 파일로 교체 예정(`speak()`만 바꾸면 됨).
+- 소리: 미리 녹음한 목소리(`voices/`, `voices/manifest.json`에 목소리·문장 목록)를 우선 재생. 녹음에 없는 말이거나 부모님 메뉴에서 기기 목소리를 고르면 기기의 한국어 TTS로 대신(앱 안에서는 TextToSpeech 플러그인). 소리 처리는 `app.js`의 `speak()`.
 - 캐릭터·글자 모양·아이콘은 직접 만든 SVG/도형. 이모지는 기기 기본 글꼴.
 - 별을 모으면 친구(캐릭터) 8명을 차례로 만남. 부모님 메뉴는 곱셈 문제로 잠금.
 
@@ -12,13 +12,13 @@
 글자·단어·친구 목록은 공개 저장소 `hangulapp-data`의 `content.json`을 앱이 실행될 때 받아 씁니다(앱 업데이트 불필요). 오프라인이면 마지막으로 받은 내용, 처음이면 `data.js` 기본값을 씁니다. 규칙은 그 저장소 README 참고. 새 모양의 캐릭터는 코드(`app.js`)를 고쳐야 합니다.
 
 ## 파일
-- `index.html`, `style.css`, `app.js`(화면·따라쓰기·소리), `data.js`(글자·획·단어·친구), `sw.js`, `manifest.webmanifest`, `icons/`
+- `index.html`, `style.css`, `app.js`(화면·따라쓰기·소리), `data.js`(글자·획·단어·친구), `sw.js`, `manifest.webmanifest`, `icons/`, `voices/`(녹음 목소리), `yongsa/`(용사 마을 지키기 카드 게임)
 
 ## 실행
 `python3 -m http.server` 후 브라우저에서 열기. 폰에서 쓰려면 GitHub Pages(main / root)로 배포.
 
 ## 다음 계획
-받침 글자, 쌍자음·겹모음, 단어 글자 순서 맞추기, 녹음 소리, 안드로이드 앱(Capacitor), 스토어 등록(아동 대상 앱 정책 준수).
+남은 겹모음(ㅙ ㅚ ㅞ ㅟ ㅢ — 획·예시 단어·녹음 필요), 단어 글자 순서 맞추기, 안드로이드 앱(Capacitor), 스토어 등록(아동 대상 앱 정책 준수).
 
 ## 글자·단어 추가 (검토기)
 글자 모양은 `syllable.js` 가 실제 폰트에서 잰 칸 비율로 자동 배치하고, 겹침·너무 붙음·납작함을 점검합니다.
