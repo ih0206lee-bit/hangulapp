@@ -1,7 +1,7 @@
 'use strict';
 /* 한글 친구 — 유아용 한글 익히기. 서버 없이 이 기기에만 저장합니다. */
 const KEY = 'hangulapp.v1';
-const APP_VERSION = 'v37'; // sw.js의 VERSION과 같게 유지
+const APP_VERSION = 'v40'; // sw.js의 VERSION과 같게 유지
 const CFG = window.APP_CONFIG || {};
 const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 const plugin = (n) => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n]) || null;
@@ -553,7 +553,7 @@ function parent() {
       <button class="btn ghost" data-act="say" data-t="가나다라마바사">소리 들어 보기</button>
       <button class="btn ghost" data-act="audit">글자 소리 점검</button></section>
     <section class="card"><b>학습 기록</b><p>별 ${S.stars}개 · 따라 쓴 글자 ${Object.keys(S.traced).length}개 · 맞힌 단어 ${S.wordsOk}개</p><button class="btn danger" data-act="reset">기록 지우기</button></section>
-    <section class="card about"><b>개인정보</b><p>이 앱은 이름, 위치, 사진 등을 수집하지 않아요. 기록은 이 기기 안에만 저장되고 광고나 추적이 없어요.</p><p class="sub">한글 친구 ${APP_VERSION} · 캐릭터와 글자 모양은 직접 만들었어요. 소리는 기기의 한국어 음성을 사용해요.</p></section></main>`, false);
+    <section class="card about"><b>개인정보</b><p>이 앱은 이름, 위치, 사진 등을 수집하지 않아요. 기록은 이 기기 안에만 저장되고 광고나 추적이 없어요.</p><p class="sub">한글 친구 ${APP_VERSION} · 캐릭터와 글자 모양은 직접 만들었어요. 소리는 미리 녹음한 목소리를 쓰고, 녹음에 없는 말이나 기기 목소리를 고르면 기기의 한국어 음성을 사용해요.</p></section></main>`, false);
 }
 
 /* ---------- 이벤트 ---------- */

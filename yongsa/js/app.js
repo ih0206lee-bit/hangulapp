@@ -24,21 +24,25 @@ function cardHtml(c, extra) {
 }
 
 async function boot() {
-  S.cfg = await (await fetch('data/game.json')).json();
-  S.cards = await (await fetch('data/cards.json')).json();
+  S.cfg = await getJSON('data/game.json');
+  S.cards = await getJSON('data/cards.json');
   const list = await Theme.init();
   $('theme-select').innerHTML = list.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
   let saved = null; try { saved = localStorage.getItem('theme'); } catch (e) {}
   $('theme-select').value = list.some(t => t.id === saved) ? saved : list[0].id;
-  $('theme-select').onchange = async e => { readSlots(); try { localStorage.setItem('theme', e.target.value); } catch (err) {} S.theme = await Theme.load(e.target.value); buildSetup(); };
-  S.theme = await Theme.load($('theme-select').value);
+  $('theme-select').onchange = async e => { readSlots(); const id = e.target.value;
+    try { S.theme = await Theme.load(id); } catch (err) { e.target.value = S.theme.id; return loadFail(err); }   // 못 받은 테마는 저장하지 않는다(새로고침해도 다시 실패하지 않게)
+    try { localStorage.setItem('theme', id); } catch (err) {} buildSetup(); };
+  try { S.theme = await Theme.load($('theme-select').value); }
+  catch (err) { if ($('theme-select').value === list[0].id) throw err;   // 고른 테마를 못 받으면(오프라인에 저장 안 됨) 기본 테마로. 고른 값은 지우지 않는다
+    console.warn(err); $('theme-select').value = list[0].id; S.theme = await Theme.load(list[0].id); }
   buildSetup();
   $('start').onclick = start;
   $('again').onclick = () => show('setup');
   let menuArmed = 0;   // 페이지 안에서는 confirm 창을 못 쓰므로 두 번 눌러 확인
   $('btn-menu').onclick = () => {
     if (!menuArmed) { menuArmed = 1; $('btn-menu').textContent = '처음으로?'; setTimeout(() => { menuArmed = 0; $('btn-menu').textContent = '☰'; }, 2500); return; }
-    menuArmed = 0; $('btn-menu').textContent = '☰'; Game.phase = 'over'; show('setup');
+    menuArmed = 0; $('btn-menu').textContent = '☰'; Game.abort(); show('setup');   // 괴물 턴이 돌던 중이면 멈춘다
   };
   $('btn-end').onclick = () => { SFX.play('tap'); Game.endTurn(); };
   $('btn-sound').onclick = () => { SFX.on = !SFX.on; $('btn-sound').textContent = SFX.on ? '🔊' : '🔇'; if (SFX.on) SFX.play('tap'); };
@@ -69,7 +73,7 @@ async function start() {
   if (on.length < 2) return warn('용사를 두 명 이상 골라 주세요 (연계 기술은 둘이 함께 써요)');
   if (new Set(on.map(s => s.job)).size < on.length) return warn('서로 다른 직업을 골라 주세요');
   const party = on.map(s => ({ job: s.job, level: s.level, name: `${LEVELS[s.level]} ${S.theme.jobs[s.job].name}` }));
-  for (const l of ['kid6', 'kid10']) { const deck = await Quiz.load(l); S.quiz[l] = { deck, cats: Object.keys(deck.categories), pile: [] }; }
+  try { for (const l of ['kid6', 'kid10']) { const deck = await Quiz.load(l); S.quiz[l] = { deck, cats: Object.keys(deck.categories), pile: [] }; } } catch (err) { return loadFail(err); }
   show('game');
   Game.cfg = S.cfg; Game.cards = S.cards; Game.theme = S.theme;
   Game.hooks = { msg: t => $('msg').textContent = t, hud, quiz: askQuiz, stageClear, over };
@@ -162,4 +166,13 @@ function over(win, why) {
   $('end-title').textContent = win ? S.theme.messages.win : S.theme.messages.lose;
   $('end-text').textContent = `${why ? why + ' · ' : ''}물리친 괴물: ${Game.kills}마리`;
 }
-boot();
+// 파일을 못 받았을 때: 빈 화면 대신 안내 문구
+function loadFail(err) {
+  console.error(err);
+  let box = $('load-fail');
+  if (!box) { box = document.createElement('div'); box.id = 'load-fail'; box.setAttribute('role', 'alert');
+    box.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9999;max-width:90vw;padding:20px 24px;border-radius:14px;background:#fff;color:#222;font-size:18px;line-height:1.5;text-align:center;box-shadow:0 4px 20px rgba(0,0,0,.3)';
+    document.body.appendChild(box); }
+  box.innerHTML = '게임 파일을 불러오지 못했어요.<br>인터넷 연결을 확인하고 새로고침해 주세요.<br><button style="margin-top:12px;font-size:18px;padding:6px 18px" onclick="location.reload()">새로고침</button>';
+}
+boot().catch(loadFail);
