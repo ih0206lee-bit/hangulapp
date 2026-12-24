@@ -33,7 +33,9 @@ async function boot() {
   $('theme-select').onchange = async e => { readSlots(); const id = e.target.value;
     try { S.theme = await Theme.load(id); } catch (err) { e.target.value = S.theme.id; return loadFail(err); }   // 못 받은 테마는 저장하지 않는다(새로고침해도 다시 실패하지 않게)
     try { localStorage.setItem('theme', id); } catch (err) {} buildSetup(); };
-  S.theme = await Theme.load($('theme-select').value);
+  try { S.theme = await Theme.load($('theme-select').value); }
+  catch (err) { if ($('theme-select').value === list[0].id) throw err;   // 고른 테마를 못 받으면(오프라인에 저장 안 됨) 기본 테마로. 고른 값은 지우지 않는다
+    console.warn(err); $('theme-select').value = list[0].id; S.theme = await Theme.load(list[0].id); }
   buildSetup();
   $('start').onclick = start;
   $('again').onclick = () => show('setup');
