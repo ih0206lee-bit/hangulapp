@@ -42,7 +42,7 @@ async function boot() {
   let menuArmed = 0;   // 페이지 안에서는 confirm 창을 못 쓰므로 두 번 눌러 확인
   $('btn-menu').onclick = () => {
     if (!menuArmed) { menuArmed = 1; $('btn-menu').textContent = '처음으로?'; setTimeout(() => { menuArmed = 0; $('btn-menu').textContent = '☰'; }, 2500); return; }
-    menuArmed = 0; $('btn-menu').textContent = '☰'; Game.phase = 'over'; show('setup');
+    menuArmed = 0; $('btn-menu').textContent = '☰'; Game.abort(); show('setup');   // 괴물 턴이 돌던 중이면 멈춘다
   };
   $('btn-end').onclick = () => { SFX.play('tap'); Game.endTurn(); };
   $('btn-sound').onclick = () => { SFX.on = !SFX.on; $('btn-sound').textContent = SFX.on ? '🔊' : '🔇'; if (SFX.on) SFX.play('tap'); };

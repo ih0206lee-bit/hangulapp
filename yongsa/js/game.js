@@ -1,8 +1,13 @@
 // 게임 규칙(카드/콤보/괴물 행동). 그림은 모른다(R 에 연출만 요청). 퀴즈/화면은 hooks 로 app.js 에 맡긴다.
-const COLS = 4.6, HERO_Y = 2.35, ENEMY_Y = .6;
+const COLS = 4.6, HERO_Y = 2.35, ENEMY_Y = .6, OUT_MSG = '카드를 모두 써 버렸어요… 괴물을 못 이겼어요';
 const Game = {
   cfg: null, cards: null, theme: null, hooks: null,
   heroes: [], enemies: [], stage: 0, turn: 1, phase: 'idle', selected: null, pending: null, targets: [], kills: 0, _id: 1,
+  // 판 번호: 새 판을 시작하거나 ☰ 처음으로 나가면 바뀐다. 기다리는(await) 중이던 괴물 턴·카드 효과는 번호가 바뀌었으면 멈춘다
+  // (나간 뒤에 방어 퀴즈가 설정 화면 위에 뜨거나, 옛 판의 효과가 새 판에 들어가지 않게)
+  session: 0,
+  stale(s) { return s !== this.session; },
+  abort() { this.session++; this.phase = 'over'; this.selected = null; this.pending = null; this.targets = []; },
 
   shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; },
   living() { return this.heroes.filter(h => h.hp > 0); },
@@ -21,7 +26,7 @@ const Game = {
         maxhp: j.hp, hp: j.hp, shield: 0, energy: 0, taunt: 0, curse: 0,
         deck: [...j.deck], spent: [], draw: null, hand: [], discard: [], vx: 0, vy: HERO_Y, ox: 0, oy: 0, alpha: 1, scale: 1, flash: 0 };
     });
-    this.kills = 0; this.startStage(0);
+    this.session++; this.kills = 0; this.startStage(0);
   },
   addEnemy(id, boss, scale) {
     const d = this.cfg.enemies[id], te = this.theme.enemies[id] || { name: id, sprite: '❓' };
@@ -56,10 +61,11 @@ const Game = {
       h.shield = 0; h.energy = Math.min(this.cards.energyBank, h.energy + Math.max(0, this.income() - h.curse)); h.curse = 0;
       this.drawCards(h, Math.min(h.hand.length ? this.cards.drawPerTurn : this.cards.handSize, this.cards.handMax - h.hand.length));
     });
-    if (this.outOfCards()) return this.gameOver(false, '카드를 모두 써 버렸어요… 괴물을 못 이겼어요');
+    if (this.outOfCards() && !this.canStillWin()) return this.gameOver(false, OUT_MSG);   // 카드도 연계 기술도 화상도 없으면 바로 패배
     this.chain = 0;
     this.phase = 'player'; this.selected = this.living()[0] || null; this.pending = null; this.targets = [];
-    SFX.play('turn'); this.hooks.hud(); this.msg(`${this.turn}턴! 포인트 +${this.income()} · 안 쓰면 모여요(최대 ${this.cards.energyBank})`);
+    SFX.play('turn'); if (this.outOfCards()) return this.lastChance(null);
+    this.hooks.hud(); this.msg(`${this.turn}턴! 포인트 +${this.income()} · 안 쓰면 모여요(최대 ${this.cards.energyBank})`);
   },
 
   // ---------- 입력 ----------
@@ -105,30 +111,39 @@ const Game = {
   },
   cancel() { this.pending = null; this.targets = []; this.phase = 'player'; this.hooks.hud(); this.msg('취소했어요'); },
   async runPending(target) {
-    const p = this.pending; this.pending = null; this.targets = []; this.phase = 'busy';
+    const p = this.pending, s = this.session; this.pending = null; this.targets = []; this.phase = 'busy';
     const { h } = p; let mult;
     if (p.kind === 'card') {
       SFX.play('card'); h.energy -= p.c.cost; h.spent.push(h.hand.splice(p.i, 1)[0]); this.hooks.hud();
-      const ok = await this.hooks.quiz({ kind: 'card', hero: h, card: p.c });
+      const ok = await this.hooks.quiz({ kind: 'card', hero: h, card: p.c }); if (this.stale(s)) return;
       mult = ok ? 1 : .5;
     } else {
       h.energy -= this.cards.comboCost; p.partner.energy -= this.cards.comboCost; this.hooks.hud();
-      const a = await this.hooks.quiz({ kind: 'combo', hero: h, partner: p.partner, card: p.c });
-      const b = await this.hooks.quiz({ kind: 'combo', hero: p.partner, partner: h, card: p.c });
+      const a = await this.hooks.quiz({ kind: 'combo', hero: h, partner: p.partner, card: p.c }); if (this.stale(s)) return;
+      const b = await this.hooks.quiz({ kind: 'combo', hero: p.partner, partner: h, card: p.c }); if (this.stale(s)) return;
       mult = a && b ? 2 : (a || b) ? 1 : .5;
       if (mult === 2) SFX.play('combo');
       R.float(mult === 2 ? '🔗 콤보 대성공! x2' : mult === 1 ? '🔗 콤보!' : '🔗 콤보 약해요', h.vx, h.vy - .6, mult === 2 ? '#ffd54a' : '#fff');
     }
     this.chain = (this.chain || 0) + 1;
     if (this.chain >= 2) { const b = Math.min(4, this.chain - 1); mult *= 1 + .25 * b; SFX.play('combo'); R.float(`🔥 ${this.chain}연속! 효과 +${b * 25}%`, h.vx, h.vy - .9, '#ff9f43', true); }
-    await this.applyFx(p.fx, h, target, mult);
+    await this.applyFx(p.fx, h, target, mult, s); if (this.stale(s)) return;
     if (this.chain >= 3 && this.chain % 3 === 0 && this.enemies.some(e => e.boss)) {
       const v = 2 + this.chain; SFX.play('boom'); R.shake(10, 300); R.float(`💥 연속 폭발! 전체 ${v}`, COLS / 2 - .5, ENEMY_Y + .6, '#ffd54a', true);
-      for (const e of [...this.enemies]) { R.ring(e.vx, e.vy, '#ffd54a'); R.star && R.star(e.vx, e.vy, '#ffd54a'); await this.hurtEnemy(e, v, true); }
+      for (const e of [...this.enemies]) { R.ring(e.vx, e.vy, '#ffd54a'); R.star && R.star(e.vx, e.vy, '#ffd54a'); await this.hurtEnemy(e, v, true); if (this.stale(s)) return; }
     }
     if (!this.enemies.some(e => e.boss)) return this.finishStage();
-    if (this.outOfCards()) return this.gameOver(false, '카드를 모두 써 버렸어요… 괴물을 못 이겼어요');
+    if (this.outOfCards()) {   // 마지막 카드를 냈어도 연계 기술이나 화상(턴 끝에 터짐)으로 이길 수 있으면 턴 끝까지 기다린다
+      if (!this.canStillWin()) return this.gameOver(false, OUT_MSG);
+      this.phase = 'player'; return this.lastChance(h);
+    }
     this.phase = 'player'; this.passTo(h);
+  },
+  // 카드는 바닥났지만 이길 길이 남은 턴: 연계 기술을 쓸 수 있는 용사를 고르고 안내한다
+  lastChance(h) {
+    const ch = this.living().find(x => this.availableCombos(x).length);
+    this.selected = ch || h || this.living()[0] || null; this.hooks.hud();
+    this.msg(`🃏 카드를 다 썼어요! ${ch ? '연계 기술을 쓰거나 ' : ''}▶ 턴 끝 (턴이 끝날 때 대장이 살아 있으면 패배)`);
   },
   // 한 화면을 돌려가며 쓰므로, 카드를 낸 뒤 다음 용사 차례로 자동으로 넘겨준다
   passTo(from) {
@@ -140,11 +155,12 @@ const Game = {
   },
 
   // ---------- 효과 ----------
-  async applyFx(fxs, src, target, mult) {
+  async applyFx(fxs, src, target, mult, s) {
     const sc = (v, min = 1) => Math.max(min, Math.floor(v * mult));
     const heroTargets = to => to === 'self' ? [src] : to === 'ally' ? [target] : this.living();
     const enTargets = to => to === 'all' ? [...this.enemies] : [target];
     for (const f of fxs) {
+      if (this.stale(s)) return;
       if (!this.enemies.some(e => e.boss) && ['dmg', 'burn', 'freeze'].includes(f.t)) break;
       if (f.t === 'dmg') {
         const ts = enTargets(f.to).filter(e => this.enemies.includes(e)); if (!ts.length) continue;
@@ -152,6 +168,7 @@ const Game = {
         if (src.melee) { const t0 = ts[0]; SFX.play('whoosh'); await this.lunge(src, t0.vx - src.vx, t0.vy - src.vy, true); }
         else if (f.to === 'all') { SFX.play(magic ? 'magic' : 'shoot'); await R.shoot(src.fx, [src.vx, src.vy], [COLS / 2 - .5, ENEMY_Y], 330); SFX.play('boom'); R.shake(8, 250); }
         else { SFX.play(magic ? 'magic' : 'shoot'); await R.shoot(src.fx, [src.vx, src.vy], [ts[0].vx, ts[0].vy], 300); }
+        if (this.stale(s)) return;
         const v = sc(f.v); await Promise.all(ts.map(e => { if (src.melee) { SFX.play('slash'); R.slash(e.vx, e.vy, '#fff'); } R.burst(src.fx, e.vx, e.vy, 5); return this.hurtEnemy(e, v); }));
       } else if (f.t === 'burn') enTargets(f.to).forEach(e => { if (this.enemies.includes(e)) { e.burn += sc(f.v); SFX.play('burn'); R.float('🔥', e.vx, e.vy, '#ff9f43'); } });
       else if (f.t === 'freeze') enTargets(f.to).forEach(e => { if (this.enemies.includes(e)) { e.frozen = Math.min(2, sc(f.v)); SFX.play('freeze'); R.impact(e.vx, e.vy, '#bfeaff'); R.float('❄️ 얼음!', e.vx, e.vy, '#7fd4ff'); } });
@@ -196,26 +213,28 @@ const Game = {
   // ---------- 괴물 턴 ----------
   async endTurn() {
     if (this.phase !== 'player') return;
-    this.phase = 'enemy'; this.selected = null; this.hooks.hud(); this.msg('괴물들의 차례!'); await R.wait(400);
-    for (const e of [...this.enemies]) if (e.burn > 0) { const b = e.burn; e.burn--; await this.hurtEnemy(e, b, true); }
+    const s = this.session;
+    this.phase = 'enemy'; this.selected = null; this.hooks.hud(); this.msg('괴물들의 차례!'); await R.wait(400); if (this.stale(s)) return;
+    for (const e of [...this.enemies]) if (e.burn > 0) { const b = e.burn; e.burn--; await this.hurtEnemy(e, b, true); if (this.stale(s)) return; }
     if (!this.enemies.some(e => e.boss)) return this.finishStage();
+    if (this.outOfCards()) return this.gameOver(false, OUT_MSG);   // 카드가 바닥난 채 턴이 끝났는데(화상까지 본 뒤) 대장이 살아 있으면 패배
     for (const e of [...this.enemies]) {
       if (!this.enemies.includes(e)) continue;
       e.shield = 0;
-      if (e.frozen > 0) { e.frozen--; R.float('❄️ 못 움직여!', e.vx, e.vy, '#7fd4ff'); await R.wait(500); this.hooks.hud(); continue; }
-      const it = e.pat[e.idx % e.pat.length]; e.idx++; await this.enemyAct(e, it);
+      if (e.frozen > 0) { e.frozen--; R.float('❄️ 못 움직여!', e.vx, e.vy, '#7fd4ff'); await R.wait(500); if (this.stale(s)) return; this.hooks.hud(); continue; }
+      const it = e.pat[e.idx % e.pat.length]; e.idx++; await this.enemyAct(e, it, s); if (this.stale(s)) return;
       if (!this.living().length) return this.gameOver(false);
     }
     this.heroes.forEach(h => h.taunt = 0); this.turn++; this.startPlayerTurn();
   },
-  async enemyAct(e, it) {
+  async enemyAct(e, it, s) {
     const b = e.bonus || 0;
     if (it.t === 'attack') {
       const tg = this.living().find(h => h.taunt) || this.living()[Math.floor(Math.random() * this.living().length)];
-      await this.lunge(e, tg.vx - e.vx, tg.vy - e.vy); await this.defend(e, tg, it.v + b);
+      await this.lunge(e, tg.vx - e.vx, tg.vy - e.vy); await this.defend(e, tg, it.v + b, s);
     } else if (it.t === 'aoe') {
       SFX.play('boom'); R.burst('🔥', COLS / 2 - .5, HERO_Y, 10); R.shake(8, 300);
-      for (const h of [...this.living()]) await this.defend(e, h, it.v + b);
+      for (const h of [...this.living()]) await this.defend(e, h, it.v + b, s);
     } else if (it.t === 'shield') { e.shield = it.v; R.float('🛡️ ' + it.v, e.vx, e.vy, '#7fd4ff'); await R.wait(500); }
     else if (it.t === 'summon') {
       if (this.enemies.length < this.cfg.maxEnemies) { const m = this.addEnemy(it.id, false, 1); SFX.play('summon'); this.layout(false); R.float('➕ 부하 등장!', e.vx, e.vy, '#ffd54a'); await R.wait(600); }
@@ -223,19 +242,22 @@ const Game = {
     else if (it.t === 'rage') { SFX.play('curse'); this.enemies.forEach(m => m.bonus = (m.bonus || 0) + it.v); R.float('😡 분노! 공격력 +' + it.v, e.vx, e.vy, '#ff9f43'); await R.wait(600); }
     this.hooks.hud();
   },
-  async defend(e, h, v) {
-    if (h.hp <= 0) return;
-    const ok = await this.hooks.quiz({ kind: 'defend', hero: h, enemy: e, dmg: v });
+  async defend(e, h, v, s) {
+    if (h.hp <= 0 || this.stale(s)) return;   // 판을 나갔으면 방어 퀴즈를 띄우지 않는다
+    const ok = await this.hooks.quiz({ kind: 'defend', hero: h, enemy: e, dmg: v }); if (this.stale(s)) return;
     await this.hurtHero(h, Math.ceil(v * (ok ? 1 / 3 : 2 / 3)));   // 정답이면 2/3 를 막고, 오답이면 1/3 만 막는다(방어 반감)
   },
 
   // ---------- 스테이지 / 종료 ----------
   async finishStage() {
-    this.phase = 'clear'; this.selected = null; this.hooks.hud(); this.msg('🎉 스테이지 클리어!'); SFX.play('win'); await R.wait(1000);
+    const s = this.session;
+    this.phase = 'clear'; this.selected = null; this.hooks.hud(); this.msg('🎉 스테이지 클리어!'); SFX.play('win'); await R.wait(1000); if (this.stale(s)) return;
     if (this.stage >= this.cfg.stages.length - 1) return this.gameOver(true);
     this.hooks.stageClear();
   },
   outOfCards() { return !this.heroes.some(h => h.hp > 0 && (h.hand.length || h.draw.length)); },
+  // 카드가 바닥나도 이번 턴에 이길 길이 남았나: 쓸 수 있는 연계 기술, 또는 턴 끝에 터질 대장의 화상
+  canStillWin() { return this.living().some(h => this.availableCombos(h).length) || this.enemies.some(e => e.boss && e.burn > 0); },
   rewardChoices(h) { const own = id => h.deck.filter(x => x === id).length; return this.shuffle(this.cards.jobs[h.job].pool.filter(id => own(id) < 2)).slice(0, 3); },
   gameOver(win, why) { SFX.play(win ? 'win' : 'lose'); this.phase = 'over'; this.hooks.over(win, why); }
 };

@@ -1,5 +1,5 @@
 // 인터넷이 되면 항상 최신 파일을 받고(네트워크 우선), 오프라인이면 저장된 파일을 씁니다. 파일을 고치면 VERSION을 올리세요(app.js의 APP_VERSION도 같이).
-const VERSION = 'v39';
+const VERSION = 'v40';
 const CACHE = 'hangulapp-' + VERSION;
 const FILES = ['./', 'index.html', 'style.css', 'fonts/fonts.css', 'app.js', 'data.js', 'sylbox.js', 'syllable.js', 'config.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 // 용사 게임(yongsa/)이 오프라인에서 켜지는 데 필요한 파일: 화면·코드·데이터와 기본 테마(themes/index.json의 첫 테마 fantasy, 그림은 작은 SVG).
