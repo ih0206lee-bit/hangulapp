@@ -30,7 +30,9 @@ async function boot() {
   $('theme-select').innerHTML = list.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
   let saved = null; try { saved = localStorage.getItem('theme'); } catch (e) {}
   $('theme-select').value = list.some(t => t.id === saved) ? saved : list[0].id;
-  $('theme-select').onchange = async e => { readSlots(); try { localStorage.setItem('theme', e.target.value); } catch (err) {} try { S.theme = await Theme.load(e.target.value); buildSetup(); } catch (err) { loadFail(err); } };
+  $('theme-select').onchange = async e => { readSlots(); const id = e.target.value;
+    try { S.theme = await Theme.load(id); } catch (err) { e.target.value = S.theme.id; return loadFail(err); }   // 못 받은 테마는 저장하지 않는다(새로고침해도 다시 실패하지 않게)
+    try { localStorage.setItem('theme', id); } catch (err) {} buildSetup(); };
   S.theme = await Theme.load($('theme-select').value);
   buildSetup();
   $('start').onclick = start;
