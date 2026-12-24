@@ -13,6 +13,7 @@
 
 ## 파일
 - `index.html`, `style.css`, `app.js`(화면·따라쓰기·소리), `data.js`(글자·획·단어·친구), `sw.js`, `manifest.webmanifest`, `icons/`, `voices/`(녹음 목소리), `yongsa/`(용사 마을 지키기 카드 게임)
+- 오프라인: `sw.js`가 한글 앱과 용사 게임의 기본 화면·데이터·기본 테마(fantasy)를 설치 때 저장. 녹음 목소리와 다른 테마는 온라인에서 한 번 쓰면 그때 저장. 파일을 고치면 `sw.js`의 `VERSION`과 `app.js`의 `APP_VERSION`을 같이 올리고, 용사 게임 파일 이름을 바꾸면 `sw.js`의 `YONGSA` 목록도 고칠 것.
 
 ## 실행
 `python3 -m http.server` 후 브라우저에서 열기. 폰에서 쓰려면 GitHub Pages(main / root)로 배포.
